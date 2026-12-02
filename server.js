@@ -260,19 +260,6 @@ app.post('/api/licenca/validar', (req, res) => {
 
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api')) return next();
-  if (licenca.rotaLivre(req)) return next();
-  const st = licenca.publico();
-  if (st.bloqueada) {
-    return res.status(402).json({
-      error: st.motivo || 'Sistema bloqueado. Ative a licenca da mensalidade.',
-      licenca: st
-    });
-  }
-  next();
-});
-
-app.use((req, res, next) => {
-  if (!req.path.startsWith('/api')) return next();
   if (rotaPublica(req)) return next();
   const usuario = usuarioDaSessao(req);
   if (!usuario) {

@@ -15,9 +15,6 @@ const API = {
     let data = {};
     try { data = text ? JSON.parse(text) : {}; }
     catch { throw new Error(res.ok ? 'Resposta inválida do servidor' : 'Erro na requisição'); }
-    if (res.status === 402 && typeof window.mostrarBloqueioLicenca === 'function') {
-      window.mostrarBloqueioLicenca(data.licenca || data);
-    }
     if (res.status === 401 && url !== '/auth/login' && typeof window.erpSessaoExpirada === 'function') {
       window.erpSessaoExpirada();
     }

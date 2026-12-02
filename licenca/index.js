@@ -268,7 +268,7 @@ function publico() {
     status_label: s.status_label,
     maquina_label: s.maquina_label,
     autorizada: s.autorizada,
-    bloqueada: s.bloqueada,
+    bloqueada: false,
     motivo: s.motivo,
     tempo: s.tempo,
     restante_ms: s.restante_ms,
