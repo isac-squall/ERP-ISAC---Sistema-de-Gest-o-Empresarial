@@ -25,13 +25,9 @@ Essa pasta so tem os scripts, sem o Node.js.
 Como usar
 - Clique no atalho "ERP ISAC".
 - O navegador abre em http://localhost:3000
-- Login: admin@erpisac.com
-- Senha: admin123
-
-Outras contas de demonstracao
-- gerente@erpisac.com / gerente123
-- vendedor@erpisac.com / venda123
-- caixa@erpisac.com / caixa123
+- Na primeira abertura de uma base sem administrador ativo, crie a conta na tela inicial.
+- Use uma senha exclusiva com pelo menos 10 caracteres.
+- Nao compartilhe usuarios ou senhas.
 
 Arquivos
 - Iniciar.vbs  abre o sistema sem janela preta

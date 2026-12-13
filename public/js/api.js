@@ -26,6 +26,8 @@ const API = {
   },
 
   login: (email, senha) => API.request('/auth/login', { method: 'POST', body: { email, senha } }),
+  setupStatus: () => API.request('/auth/setup-status'),
+  setupAdmin: (data) => API.request('/auth/setup', { method: 'POST', body: data }),
   me: () => API.request('/auth/me'),
   logout: () => API.request('/auth/logout', { method: 'POST', body: {} }),
   licenca: {

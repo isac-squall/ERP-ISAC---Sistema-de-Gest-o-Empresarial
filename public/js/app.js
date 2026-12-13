@@ -86,6 +86,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindGlobalEvents();
   aplicarEmpresa();
   try {
+    const setup = await API.setupStatus();
+    if (setup.required) {
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('first-admin-form').classList.remove('hidden');
+      return;
+    }
     const saved = localStorage.getItem('erp_user');
     if (saved) {
       const salvo = JSON.parse(saved);
@@ -102,6 +108,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function bindGlobalEvents() {
+  document.getElementById('first-admin-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const error = document.getElementById('first-admin-error');
+    if (data.senha !== data.senha_confirmacao) {
+      error.textContent = 'As senhas nao conferem.';
+      return;
+    }
+    delete data.senha_confirmacao;
+    try {
+      await API.setupAdmin(data);
+      location.reload();
+    } catch (err) {
+      error.textContent = err.message;
+    }
+  };
+
   document.getElementById('login-form').onsubmit = async (e) => {
     e.preventDefault();
     try {
@@ -4310,8 +4334,6 @@ async function showUsuarioForm(id) {
           <input name="celular" value="${escapeHtml(data.celular || '')}" placeholder="Inserir o celular"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Data de nascimento</label>
-          <input name="data_nascimento" type="date" value="${toInputDate(data.data_nascimento)}"></div>
         <div class="form-group"><label>E-mail *</label>
           <input name="email" type="email" value="${escapeHtml(data.email || '')}" required></div>
       </div>
@@ -4320,39 +4342,22 @@ async function showUsuarioForm(id) {
           <select name="cargo" id="usuario-cargo">
             ${niveis.map(c => `<option ${cargoAtual === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select></div>
-        <div class="form-group"><label>CPF do usuario</label>
-          <input name="cpf" value="${escapeHtml(data.cpf || '')}" placeholder="Informe o CPF"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Tipo pessoa</label>
-          <div class="tipo-toggle">
-            <label class="${(data.tipo_pessoa || 'PF') === 'PF' ? 'active' : ''}">
-              <input type="radio" name="tipo_pessoa" value="PF" ${(data.tipo_pessoa || 'PF') === 'PF' ? 'checked' : ''}> PF
-            </label>
-            <label class="${data.tipo_pessoa === 'PJ' ? 'active' : ''}">
-              <input type="radio" name="tipo_pessoa" value="PJ" ${data.tipo_pessoa === 'PJ' ? 'checked' : ''}> PJ
-            </label>
-          </div>
-        </div>
         ${id ? `<div class="form-group"><label>Status</label>
           <select name="ativo"><option value="1" ${data.ativo ? 'selected' : ''}>Ativo</option><option value="0" ${!data.ativo ? 'selected' : ''}>Inativo</option></select></div>` : '<div></div>'}
       </div>
       <div class="form-row">
         <div class="form-group"><label>${id ? 'Inserir senha' : 'Senha *'}</label>
-          <input name="senha" type="password" placeholder="Inserir senha" ${id ? '' : 'required'}></div>
+          <input name="senha" type="password" minlength="10" maxlength="200" autocomplete="new-password" placeholder="Mínimo de 10 caracteres" ${id ? '' : 'required'}></div>
         <div class="form-group"><label>Repetir senha</label>
-          <input id="usuario-senha2" type="password" placeholder="Repita a senha" ${id ? '' : 'required'}></div>
+          <input id="usuario-senha2" type="password" minlength="10" maxlength="200" autocomplete="new-password" placeholder="Repita a senha" ${id ? '' : 'required'}></div>
       </div>
       ${id ? '<label class="check-label"><input type="checkbox" id="usuario-reset"> Resetar senha?</label>' : ''}
     </form>`,
     `${id ? '<button class="btn btn-purple" id="usuario-perfil">Perfil de acesso</button>' : ''}
      <button class="btn btn-outline modal-close-btn">Cancelar</button>
      <button class="btn btn-primary" id="entity-save">${id ? 'Salvar alteracoes' : 'Salvar'}</button>`);
-  document.querySelectorAll('.tipo-toggle input').forEach(inp => {
-    inp.onchange = () => {
-      document.querySelectorAll('.tipo-toggle label').forEach(l => l.classList.toggle('active', l.querySelector('input').checked));
-    };
-  });
   bindEntitySave(id, 'usuarios', renderUsuarios, (body) => {
     if (body.ativo !== undefined) body.ativo = +body.ativo;
     const senha2 = document.getElementById('usuario-senha2')?.value || '';
@@ -7682,7 +7687,7 @@ async function renderManual() {
     <div class="card manual-card">
       <h3>Como usar o ERP ISAC</h3>
       <ol class="manual-list">
-        <li><strong>Login</strong> — Acesse com email e senha. Padrão: admin@erpisac.com / admin123.</li>
+        <li><strong>Login</strong> — Acesse com o e-mail e a senha individuais fornecidos pelo administrador.</li>
         <li><strong>Dashboard</strong> — Acompanhe vendas, estoque, OS e contas. Troque o período do gráfico.</li>
         <li><strong>Caixa</strong> — Abra o caixa com um valor inicial antes de vender. Sangria e suprimento lancam no Financeiro. Feche ao final do dia.</li>
         <li><strong>Vendas</strong> — Busque por nome ou código de barras, monte o carrinho e finalize (Dinheiro, cartao, PIX ou Fiado). No PIX, o QR Code da chave cadastrada aparece no F7. A margem aparece no painel.</li>

@@ -27,7 +27,7 @@ const { hashSenha, verificarSenha, precisaAtualizar } = require('./senha');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 const SESSAO_DIAS = 7;
 const COOKIE_SESSAO = 'erp_sid';
 
@@ -166,6 +166,8 @@ function rotaPublica(req) {
   const p = req.path;
   const m = req.method;
   if (p === '/api/auth/login' && m === 'POST') return true;
+  if (p === '/api/auth/setup-status' && m === 'GET') return true;
+  if (p === '/api/auth/setup' && m === 'POST') return true;
   if (p === '/api/licenca' && m === 'GET') return true;
   if ((p === '/api/licenca/ativar' || p === '/api/licenca/validar') && m === 'POST') return true;
   if (p === '/api/empresa' && m === 'GET') return true;
@@ -260,7 +262,7 @@ app.post('/api/licenca/validar', (req, res) => {
 
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api')) return next();
-  if (licenca.rotaLivre(req)) return next();
+  if (licenca.rotaLivre(req) || rotaPublica(req)) return next();
   const st = licenca.publico();
   if (st.bloqueada) {
     return res.status(402).json({
@@ -355,6 +357,48 @@ app.post('/api/auth/login', limitarLogin, (req, res) => {
   const sessao = criarSessao(user.id);
   definirCookieSessao(req, res, sessao.token);
   res.json({ ...user, token: sessao.token, expira_em: sessao.expira });
+});
+
+app.get('/api/auth/setup-status', (req, res) => {
+  const admin = db.prepare("SELECT id FROM usuarios WHERE cargo = 'Administrador' AND ativo = 1 LIMIT 1").get();
+  res.json({ required: !admin });
+});
+
+app.post('/api/auth/setup', limitarAcaoCritica, (req, res) => {
+  const remoteAddress = String(req.socket.remoteAddress || '');
+  const localAddress = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress);
+  if (!localAddress) return res.status(403).json({ error: 'A configuracao inicial so pode ser feita neste computador.' });
+
+  const adminExists = db.prepare("SELECT id FROM usuarios WHERE cargo = 'Administrador' AND ativo = 1 LIMIT 1").get();
+  if (adminExists) return res.status(409).json({ error: 'A configuracao inicial ja foi concluida.' });
+
+  const nome = String(req.body?.nome || '').trim();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const senha = String(req.body?.senha || '');
+  if (!nome || nome.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Informe nome e e-mail validos.' });
+  }
+  if (senha.length < 10 || senha.length > 200) {
+    return res.status(400).json({ error: 'A senha deve ter entre 10 e 200 caracteres.' });
+  }
+
+  try {
+    const createAdmin = db.transaction(() => {
+      if (db.prepare("SELECT id FROM usuarios WHERE cargo = 'Administrador' AND ativo = 1 LIMIT 1").get()) {
+        return false;
+      }
+      db.prepare('INSERT INTO usuarios (nome, email, senha, cargo) VALUES (?, ?, ?, ?)')
+        .run(nome, email, hashSenha(senha), 'Administrador');
+      return true;
+    });
+    if (!createAdmin()) return res.status(409).json({ error: 'A configuracao inicial ja foi concluida.' });
+    res.status(201).json({ message: 'Administrador criado. Entre com seu e-mail e senha.' });
+  } catch (err) {
+    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({ error: 'Este e-mail ja esta cadastrado.' });
+    }
+    throw err;
+  }
 });
 
 app.get('/api/auth/me', (req, res) => {
@@ -765,8 +809,8 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
 
   const licencas = db.prepare('SELECT chave, valor FROM config').all().filter(r => isPreservedConfigKey(r.chave));
   const defaults = {
-    cupom_titulo: 'Scrundai Software',
-    cupom_cabecalho: 'Rua jose correia de andrade SERRINHA /RN\n(84) 99871-3472',
+    cupom_titulo: '',
+    cupom_cabecalho: '',
     cupom_rodape: 'Obrigado pela preferência\nSempre volte!',
     perguntar_quantidade: '1',
     taxa_credito: '0',
@@ -777,18 +821,18 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
     pix_cidade: '',
     nfce_habilitada: '0',
     nfce_ambiente: 'homologacao',
-    nfce_uf: 'RN',
+    nfce_uf: '',
     nfce_cnpj: '',
     nfce_ie: '',
     nfce_razao_social: '',
-    nfce_nome_fantasia: 'Scrundai Software',
-    nfce_logradouro: 'Rua jose correia de andrade',
-    nfce_numero: 'S/N',
-    nfce_bairro: 'Centro',
-    nfce_municipio: 'Serrinha',
-    nfce_codigo_municipio: '2410306',
-    nfce_cep: '59374000',
-    nfce_telefone: '84998713472',
+    nfce_nome_fantasia: '',
+    nfce_logradouro: '',
+    nfce_numero: '',
+    nfce_bairro: '',
+    nfce_municipio: '',
+    nfce_codigo_municipio: '',
+    nfce_cep: '',
+    nfce_telefone: '',
     nfce_crt: '1',
     nfce_serie: '1',
     nfce_numero_atual: '0',
@@ -800,7 +844,7 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
     nfce_certificado_validade: '',
       nfce_emitir_automatico: '1',
       nfce_simulacao: '1',
-      empresa_nome: 'Sistema de gestão empresarial ERP ISAC',
+      empresa_nome: '',
       empresa_telefone: '',
       empresa_email: '',
       empresa_instagram: '',
@@ -830,16 +874,13 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
       try {
         db.exec("DELETE FROM sqlite_sequence WHERE name IN ('sessoes','venda_itens','nfce','vendas','orcamentos','estoque_movimentos','promocoes','produto_composicao','produto_categorias','produtos','ordem_servico_itens','ordens_servico','financeiro','caixa','caixa_fechamentos','clientes','fornecedores','usuarios','impressoras','crm_interacoes','crm_oportunidades')");
       } catch {}
-      db.prepare(`INSERT INTO usuarios (nome, email, senha, cargo, celular, data_nascimento, cpf, tipo_pessoa, ativo)
-        VALUES (?,?,?,?,?,?,?,?,1)`).run(
+      db.prepare(`INSERT INTO usuarios (nome, email, senha, cargo, celular, ativo)
+        VALUES (?,?,?,?,?,1)`).run(
         admin.nome || 'Administrador',
-        admin.email || 'admin@erpisac.com',
-        admin.senha || 'admin123',
+        admin.email,
+        admin.senha,
         'Administrador',
-        admin.celular || null,
-        admin.data_nascimento || null,
-        admin.cpf || null,
-        admin.tipo_pessoa || 'PF'
+        admin.celular || null
       );
       const insCfg = db.prepare('INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor');
       for (const [chave, valor] of Object.entries(defaults)) insCfg.run(chave, valor);
@@ -3881,7 +3922,7 @@ app.delete('/api/ordens-servico/:id/itens/:itemId', (req, res) => {
 // ============ USUÁRIOS ============
 app.get('/api/usuarios', (req, res) => {
   const { search = '', page = 1, limit = 15 } = req.query;
-  let query = 'SELECT id, nome, email, cargo, celular, cpf, tipo_pessoa, ativo, criado_em FROM usuarios WHERE 1=1';
+  let query = 'SELECT id, nome, email, cargo, celular, ativo, criado_em FROM usuarios WHERE 1=1';
   const params = [];
   if (search) {
     query += ' AND (nome LIKE ? OR email LIKE ? OR cargo LIKE ?)';
@@ -3889,7 +3930,7 @@ app.get('/api/usuarios', (req, res) => {
     params.push(s, s, s);
   }
   query += ' ORDER BY nome ASC';
-  const countQ = query.replace(/SELECT id, nome, email, cargo, celular, cpf, tipo_pessoa, ativo, criado_em/, 'SELECT COUNT(*) as total');
+  const countQ = query.replace(/SELECT id, nome, email, cargo, celular, ativo, criado_em/, 'SELECT COUNT(*) as total');
   const total = db.prepare(countQ).get(...params)?.total || 0;
   const offset = (page - 1) * limit;
   const data = db.prepare(`${query} LIMIT ? OFFSET ?`).all(...params, +limit, offset);
@@ -3897,20 +3938,20 @@ app.get('/api/usuarios', (req, res) => {
 });
 
 app.get('/api/usuarios/:id', (req, res) => {
-  const row = db.prepare('SELECT id, nome, email, cargo, celular, data_nascimento, cpf, tipo_pessoa, ativo, criado_em FROM usuarios WHERE id = ?').get(req.params.id);
+  const row = db.prepare('SELECT id, nome, email, cargo, celular, ativo, criado_em FROM usuarios WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Usuário não encontrado' });
   res.json(row);
 });
 
 app.post('/api/usuarios', exigirAdmin, (req, res) => {
-  const { nome, email, senha, cargo, celular, data_nascimento, cpf, tipo_pessoa } = req.body;
+  const { nome, email, senha, cargo, celular } = req.body;
   if (!nome || !email || !senha) return res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
-  if (String(senha).length < 4 || String(senha).length > 200) {
-    return res.status(400).json({ error: 'A senha deve ter entre 4 e 200 caracteres' });
+  if (String(senha).length < 10 || String(senha).length > 200) {
+    return res.status(400).json({ error: 'A senha deve ter entre 10 e 200 caracteres' });
   }
   try {
-    const result = db.prepare('INSERT INTO usuarios (nome, email, senha, cargo, celular, data_nascimento, cpf, tipo_pessoa) VALUES (?,?,?,?,?,?,?,?)')
-      .run(nome, String(email).trim().toLowerCase(), hashSenha(senha), cargo || 'Vendedor', celular || null, data_nascimento || null, cpf || null, tipo_pessoa || 'PF');
+    const result = db.prepare('INSERT INTO usuarios (nome, email, senha, cargo, celular) VALUES (?,?,?,?,?)')
+      .run(nome, String(email).trim().toLowerCase(), hashSenha(senha), cargo || 'Vendedor', celular || null);
     res.json({ id: result.lastInsertRowid });
   } catch (e) {
     res.status(400).json({ error: 'Email já cadastrado' });
@@ -3918,19 +3959,19 @@ app.post('/api/usuarios', exigirAdmin, (req, res) => {
 });
 
 app.put('/api/usuarios/:id', exigirAdmin, (req, res) => {
-  const { nome, email, senha, cargo, ativo, celular, data_nascimento, cpf, tipo_pessoa } = req.body;
+  const { nome, email, senha, cargo, ativo, celular } = req.body;
   const alvo = db.prepare('SELECT id FROM usuarios WHERE id = ?').get(req.params.id);
   if (!alvo) return res.status(404).json({ error: 'Usuário não encontrado' });
-  if (senha && (String(senha).length < 4 || String(senha).length > 200)) {
-    return res.status(400).json({ error: 'A senha deve ter entre 4 e 200 caracteres' });
+  if (senha && (String(senha).length < 10 || String(senha).length > 200)) {
+    return res.status(400).json({ error: 'A senha deve ter entre 10 e 200 caracteres' });
   }
   const emailNormalizado = String(email || '').trim().toLowerCase();
   if (senha) {
-    db.prepare('UPDATE usuarios SET nome=?, email=?, senha=?, cargo=?, ativo=?, celular=?, data_nascimento=?, cpf=?, tipo_pessoa=? WHERE id=?')
-      .run(nome, emailNormalizado, hashSenha(senha), cargo, ativo ?? 1, celular || null, data_nascimento || null, cpf || null, tipo_pessoa || 'PF', req.params.id);
+    db.prepare('UPDATE usuarios SET nome=?, email=?, senha=?, cargo=?, ativo=?, celular=? WHERE id=?')
+      .run(nome, emailNormalizado, hashSenha(senha), cargo, ativo ?? 1, celular || null, req.params.id);
   } else {
-    db.prepare('UPDATE usuarios SET nome=?, email=?, cargo=?, ativo=?, celular=?, data_nascimento=?, cpf=?, tipo_pessoa=? WHERE id=?')
-      .run(nome, emailNormalizado, cargo, ativo ?? 1, celular || null, data_nascimento || null, cpf || null, tipo_pessoa || 'PF', req.params.id);
+    db.prepare('UPDATE usuarios SET nome=?, email=?, cargo=?, ativo=?, celular=? WHERE id=?')
+      .run(nome, emailNormalizado, cargo, ativo ?? 1, celular || null, req.params.id);
   }
   res.json({ message: 'Usuário atualizado' });
 });
@@ -5390,6 +5431,6 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message || 'Erro interno' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`ERP ISAC rodando em http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`ERP ISAC rodando em http://${HOST}:${PORT}`);
 });

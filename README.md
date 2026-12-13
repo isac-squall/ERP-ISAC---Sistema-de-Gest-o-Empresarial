@@ -253,14 +253,13 @@ O menu lateral mostra so as telas do cargo. Perfil de acesso define as paginas.
 | Vendedor | Vendas, clientes, produtos, OS, historico e CRM |
 | Caixa | PDV, caixa, clientes e historico |
 
-## Login
+## Inicializacao e seguranca
 
-| Perfil | Email | Senha |
-| --- | --- | --- |
-| Administrador | admin@erpisac.com | admin123 |
-| Gerente | gerente@erpisac.com | gerente123 |
-| Vendedor | vendedor@erpisac.com | venda123 |
-| Caixa | caixa@erpisac.com | caixa123 |
+Na primeira abertura de uma base sem administrador ativo, crie a conta de administrador na tela inicial. A configuracao inicial so aceita requisicoes locais; o servidor escuta em `127.0.0.1` por padrao. Para disponibilizar o sistema na rede, configure `HOST` conscientemente e proteja-o com HTTPS e controles de acesso.
+
+Nao existem credenciais padrao para divulgar. Crie usuarios individuais, use senhas exclusivas com pelo menos 10 caracteres e nao compartilhe logins.
+
+Esta alteracao inicia a Semana 0, mas nao conclui o P0 do Manual LGPD. Nao use dados reais nem anuncie conformidade antes de implementar e testar os controles pendentes, publicar os textos de cada controlador e revisar politica, contrato e prazos fiscais com assessoria juridica e contador.
 
 ## Instalacao no Windows
 

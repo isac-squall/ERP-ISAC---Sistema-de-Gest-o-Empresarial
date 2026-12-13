@@ -6,7 +6,7 @@ module.exports = [
     pagina: 'login',
     titulo: 'Como entrar no ERP ISAC',
     keywords: 'login entrar senha email acesso autenticacao sair logout usuario',
-    conteudo: `O acesso e feito na tela inicial com e-mail e senha. Login padrao do administrador: admin@erpisac.com / admin123. Contas de demonstracao: gerente@erpisac.com / gerente123, vendedor@erpisac.com / venda123, caixa@erpisac.com / caixa123. Se as credenciais estiverem erradas, o sistema exibe Credenciais invalidas. Para sair, use o menu do usuario no canto superior direito e clique em Sair.`,
+    conteudo: `O acesso e feito na tela inicial com e-mail e senha individuais. Na primeira abertura de uma base sem administrador ativo, crie o administrador na tela inicial. Use uma senha exclusiva com pelo menos 10 caracteres. Se as credenciais estiverem erradas, o sistema exibe Credenciais invalidas. Para sair, use o menu do usuario no canto superior direito e clique em Sair.`,
     passos: [
       'Abra o sistema no navegador.',
       'Informe e-mail e senha.',

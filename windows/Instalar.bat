@@ -84,9 +84,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 echo.
 echo Instalacao concluida.
 echo.
-echo Login padrao:
-echo   Email: admin@erpisac.com
-echo   Senha: admin123
+echo Na primeira abertura, crie a conta de administrador na tela inicial.
+echo Use uma senha exclusiva com pelo menos 10 caracteres.
 echo.
 echo Clique em "ERP ISAC" na Area de Trabalho para abrir o sistema.
 echo.

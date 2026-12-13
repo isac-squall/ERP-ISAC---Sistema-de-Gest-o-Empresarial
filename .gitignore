@@ -1,4 +1,5 @@
 node_modules/
+/erp.db
 erp.db-shm
 erp.db-wal
 *.db-shm

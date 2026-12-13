@@ -1,9 +1,9 @@
 process.env.TZ = process.env.TZ || 'America/Sao_Paulo';
 const Database = require('better-sqlite3');
 const path = require('path');
-const { hashSenha, precisaAtualizar } = require('./senha');
+const { hashSenha, verificarSenha, precisaAtualizar } = require('./senha');
 
-const db = new Database(path.join(__dirname, 'erp.db'));
+const db = new Database(process.env.ERP_DB_PATH || path.join(__dirname, 'erp.db'));
 
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -16,9 +16,6 @@ db.exec(`
     senha TEXT NOT NULL,
     cargo TEXT DEFAULT 'Administrador',
     celular TEXT,
-    data_nascimento TEXT,
-    cpf TEXT,
-    tipo_pessoa TEXT DEFAULT 'PF',
     ativo INTEGER DEFAULT 1,
     criado_em TEXT DEFAULT (datetime('now','localtime'))
   );
@@ -789,9 +786,6 @@ ensureColumn('financeiro', 'parcelas', 'INTEGER DEFAULT 1');
 ensureColumn('venda_itens', 'preco_custo', 'REAL DEFAULT 0');
 ensureColumn('caixa', 'financeiro_id', 'INTEGER');
 ensureColumn('usuarios', 'celular', 'TEXT');
-ensureColumn('usuarios', 'data_nascimento', 'TEXT');
-ensureColumn('usuarios', 'cpf', 'TEXT');
-ensureColumn('usuarios', 'tipo_pessoa', "TEXT DEFAULT 'PF'");
 
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_vendas_criado_em ON vendas(criado_em);
@@ -1029,8 +1023,8 @@ if (vendedorPerfil) {
 db.prepare("UPDATE usuarios SET cargo = 'Caixa' WHERE cargo IN ('Operador','Funcionario')").run();
 
 const defaults = {
-  cupom_titulo: 'Scrundai Software',
-  cupom_cabecalho: 'Rua jose correia de andrade SERRINHA /RN\n(84) 99871-3472',
+  cupom_titulo: '',
+  cupom_cabecalho: '',
   cupom_rodape: 'Obrigado pela preferência\nSempre volte!',
   perguntar_quantidade: '1',
   taxa_credito: '0',
@@ -1045,18 +1039,18 @@ const defaults = {
   crm_prob_negociacao: '80',
   nfce_habilitada: '0',
   nfce_ambiente: 'homologacao',
-  nfce_uf: 'RN',
+  nfce_uf: '',
   nfce_cnpj: '',
   nfce_ie: '',
   nfce_razao_social: '',
-  nfce_nome_fantasia: 'Scrundai Software',
-  nfce_logradouro: 'Rua jose correia de andrade',
-  nfce_numero: 'S/N',
-  nfce_bairro: 'Centro',
-  nfce_municipio: 'Serrinha',
-  nfce_codigo_municipio: '2410306',
-  nfce_cep: '59374000',
-  nfce_telefone: '84998713472',
+  nfce_nome_fantasia: '',
+  nfce_logradouro: '',
+  nfce_numero: '',
+  nfce_bairro: '',
+  nfce_municipio: '',
+  nfce_codigo_municipio: '',
+  nfce_cep: '',
+  nfce_telefone: '',
   nfce_crt: '1',
   nfce_serie: '1',
   nfce_numero_atual: '0',
@@ -1068,7 +1062,7 @@ const defaults = {
   nfce_certificado_validade: '',
   nfce_emitir_automatico: '1',
   nfce_simulacao: '1',
-  empresa_nome: 'Sistema de gestão empresarial ERP ISAC',
+  empresa_nome: '',
   empresa_telefone: '',
   empresa_whatsapp: '',
   empresa_email: '',
@@ -1085,11 +1079,18 @@ for (const [chave, valor] of Object.entries(defaults)) {
   insertConfig.run(chave, valor);
 }
 
-const adminExists = db.prepare('SELECT id FROM usuarios WHERE email = ?').get('admin@erpisac.com');
-if (!adminExists) {
-  db.prepare('INSERT INTO usuarios (nome, email, senha, cargo) VALUES (?, ?, ?, ?)').run(
-    'Administrador', 'admin@erpisac.com', hashSenha('admin123'), 'Administrador'
-  );
+const credenciaisDemonstracao = [
+  ['admin@erpisac.com', 'admin123'],
+  ['gerente@erpisac.com', 'gerente123'],
+  ['vendedor@erpisac.com', 'venda123'],
+  ['caixa@erpisac.com', 'caixa123']
+];
+for (const [email, senha] of credenciaisDemonstracao) {
+  const usuario = db.prepare('SELECT id, senha FROM usuarios WHERE lower(email) = ?').get(email);
+  if (usuario && verificarSenha(senha, usuario.senha)) {
+    db.prepare('UPDATE usuarios SET email = ?, ativo = 0 WHERE id = ?')
+      .run(`desativado-${usuario.id}@invalid.local`, usuario.id);
+  }
 }
 
 const migrarSenhas = db.prepare('UPDATE usuarios SET senha = ? WHERE id = ?');
@@ -1129,25 +1130,6 @@ if (statusAberto?.aberto === 1 && statusAberto.aberto_em) {
       .run(`Abertura de caixa ${String(n).padStart(2, '0')}`, statusAberto.valor_inicial || 0, statusAberto.usuario_id || null);
   }
 }
-
-const produtoExemplo = db.prepare('SELECT id FROM produtos LIMIT 1').get();
-if (!produtoExemplo) {
-  db.prepare(`INSERT INTO produtos (nome, codigo, descricao, preco, preco_custo, estoque, estoque_minimo, categoria)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run('COCA-COLA', '7894900011517', 'Refrigerante 2L', 8, 5, 98, 5, 'Bebidas');
-}
-
-try {
-  const insertOSDemo = db.prepare(`INSERT INTO ordens_servico (status, cliente_id, equipamento, modelo, placa, km, tipo_aparelho, marca, solicitacao, valor_previsto, valor_venda, valor_custo, valor_lucro)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-  const cli1 = db.prepare('SELECT id FROM clientes WHERE id=1').get();
-  const cli2 = db.prepare('SELECT id FROM clientes WHERE id=2').get();
-  if (cli1 && !db.prepare("SELECT id FROM ordens_servico WHERE equipamento LIKE '%notebook%' COLLATE NOCASE").get()) {
-    insertOSDemo.run('Pronta para entrega', 1, 'Dell Inspiron', 'Inspiron', null, null, 'Notebook', 'Dell', 'Troca de tela e formatacao', 350, 350, 0, 350);
-  }
-  if (cli2 && !db.prepare("SELECT id FROM ordens_servico WHERE equipamento LIKE '%celular%' COLLATE NOCASE").get()) {
-    insertOSDemo.run('Pronta para entrega', 2, 'Samsung Galaxy', 'Galaxy', null, null, 'Celular', 'Samsung', 'Troca de bateria', 180, 180, 0, 180);
-  }
-} catch (_) {}
 
 module.exports = db;
 module.exports.CONFIG_DEFAULTS = defaults;
