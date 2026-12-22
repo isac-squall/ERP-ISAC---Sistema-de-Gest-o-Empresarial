@@ -14,7 +14,7 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 - **Producao** — Ordem de producao com BOM (composicao do kit), baixa de insumos, entrada do acabado e curva ABC
 - **Clientes** — Cadastro com busca e paginacao; vinculo no PDV (Visitante); botao WhatsApp no telefone
 - **Loja digital** — Vitrine publica em `/loja` com produtos, categorias, carrinho e pedido pelo WhatsApp da loja
-- **Produtos** — Tipos Produto/Servico/Kit/Pesavel, estoque, precos, codigo de barras, promocao, foto, NCM/CFOP, importacao/exportacao e dose (baixa da garrafa)
+- **Produtos** — Tipos Produto/Servico/Kit/Pesavel, estoque, precos, codigo de barras, marca, referencia, aplicacao/compatibilidade, promocao, foto, NCM/CFOP, importacao/exportacao e dose (baixa da garrafa)
 - **Categorias** — Cadastro de categorias de estoque (CRUD); vinculo no produto e filtro na lista
 - **Estoque** — Busca de itens (nome, codigo, marca, local), filtros por categoria/situacao/tipo, saldo, minimo, valor a custo e movimento (entrada, ajuste, inventario)
 - **Pedidos de compras** — Lista estilo SimpleDot (Todos / Aguardando / Aprovados / Recusados / Recebidos); novo pedido com itens; aprovar, recusar e receber; importar XML da NF-e (de/para, fator CX/UN, margem) e busca SEFAZ simulada
@@ -30,7 +30,6 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 - **Gerenciar Backup** — Criar, listar, baixar, restaurar e excluir copias do banco; verificar atualizacao
 - **Impressoras** — Cadastro com conexao (Wi-Fi, Bluetooth, USB), modo (termica/jato de tinta) e largura (58mm, 80mm, A4)
 - **Configuracoes** — Cadastro da empresa (logo, nome, contatos, CNPJ), cupom, taxas, chave PIX, NFC-e e Zona critica
-- **Licenca** — Teste de 30 dias, IDs da maquina (BIOS / UUID / disco) e chave de mensalidade
 - **Manual** — Ajuda por modulo e assistente de duvidas no canto da tela
 
 ## Novidades
@@ -41,13 +40,12 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 - Assistente RAG por modulo/sessao (chat flutuante)
 - Relatorio geral e permissoes por cargo
 - Instalador Windows offline `dist/ERP-ISAC-Setup.exe`
-- Zona critica em Configuracoes: apaga vendas, clientes, produtos, usuarios, configuracoes e imagens; a licenca atual e preservada
+- Zona critica em Configuracoes: apaga vendas, clientes, produtos, usuarios, configuracoes e imagens; os dados da empresa sao preservados
 - Cadastro da empresa: logo, nome da loja, telefone, WhatsApp, e-mail, Instagram, cidade, estado, endereco e CNPJ (login, sidebar, cupom e vitrine)
 - Loja digital em `/loja`: catalogo publico (preco, foto, promocao, filtro por categoria), carrinho e envio do pedido no WhatsApp da loja. No cadastro do cliente, o telefone abre o WhatsApp.
 - Gerenciar Backup: realizar backup completo (ZIP) ou so do banco, baixar, restaurar (com senha do admin) e excluir; verificar atualizacao do app
 - Impressoras: conexao Wi-Fi/Bluetooth/USB, modo termica ou jato de tinta, papel 58mm/80mm/A4, escala do cupom e NFC-e
 - Contador: listar NFC-e, relatorio de compras, ZIP de XMLs, extrato TXT/CSV e SPED Fiscal (EFD ICMS/IPI simplificado)
-- Licenca/mensalidade: icone de computador no cabecalho; periodo de teste de 30 dias; se vencer, o sistema bloqueia ate ativar a chave da maquina
 - PDV + Financeiro: baixa automatica da venda, taxas liquidas de cartao/PIX, QR Code PIX (chave em Configuracoes), Fiado com alerta de inadimplencia, sangria/suprimento no Financeiro e margem no PDV
 - DRE no Financeiro: resultado do exercicio por competencia (Receita Bruta, CMV, despesas, LAJIR e Lucro Liquido) com export TXT/CSV; fiado a receber no dia da venda (valor a cobrar)
 - Bebidas por dose: cadastre a dose vinculada a garrafa e o consumo (ex.: 0,05 = 20 doses). A venda baixa o estoque da garrafa; o cancelamento devolve
@@ -77,6 +75,7 @@ Formatos: Excel (`.xlsx` / `.xls`), CSV, TSV, TXT, JSON, XML, SQL, HTML e Markdo
 - Colunas reconhecidas: nome, codigo, descricao, preco, preco_custo, estoque, estoque_minimo, categoria, ncm, cfop, unidade, origem, estoque_origem_codigo, estoque_consumo, tipo, controla_estoque, fracionado, marca, referencia, localizacao
 - Dose: em **Produzido a partir de** escolha a garrafa e informe o consumo por unidade (1 dividido pelo numero de doses). Ex.: 20 doses por garrafa = `0,05`. O PDV mostra as doses restantes e baixa a garrafa na venda
 - Tipos: **Produto** (estoque proprio ou dose), **Servico** (nao baixa estoque), **Kit** (composicao; a venda baixa cada item) e **Pesavel** (quantidade decimal no PDV)
+- Compatibilidade: preencha **Marca**, **Referencia** e **Aplicacao / Compativel com** no cadastro. A busca encontra termos em qualquer ordem e sem acentos nos campos nome, marca, aplicacao, descricao, categoria, codigo e ID; anos dentro de uma faixa tambem funcionam (ex.: `2010` encontra `2009-2012`).
 
 ## PDV (Realizar vendas)
 
@@ -176,21 +175,6 @@ Menu **Contador** (submenu recolhivel; Administrador e Gerente).
 
 Preencha CNPJ, IE e endereco em Configuracoes antes de gerar o SPED.
 
-## Licenca e mensalidade
-
-O icone de computador no cabecalho abre **Informacoes do computador**.
-
-- Periodo de **teste de 30 dias** a partir da primeira execucao
-- Status: Teste, Ativado, Vencido ou Bloqueado; tempo restante; maquina autorizada ou nao
-- Identificadores: BIOS Serial, UUID e Disco Serial (Windows via WMIC/CIM; Linux via DMI/sysfs)
-- Formato da chave: `ERPISAC-AAAAMMDD-XXXX-XXXXXXXX` (data de validade + trecho do hardware + assinatura)
-- **Validar neste PC**: confere a chave contra o hardware atual (chave invalida, de outra maquina ou vencida) antes de ativar
-- Sem chave valida apos o teste, as APIs retornam 402 e a tela de bloqueio pede ativacao
-- Gerar chave (fornecedor): a senha mestre precisa ser definida em `ERP_LICENCA_MASTER` no ambiente; sem essa variavel a geracao fica desabilitada
-- A assinatura das chaves usa `ERP_LICENCA_SECRETO` quando definido; mantenha o mesmo segredo no emissor e no cliente
-- Login, dados da empresa e rotas `/api/licenca` (GET, ativar e validar) continuam liberados com o sistema bloqueado
-- Zona critica preserva as chaves `licenca_*`
-
 ## Gerenciar Backup
 
 Menu **Gerenciar Backup** (somente Administrador).
@@ -238,7 +222,7 @@ Em **Configuracoes**, no rodape, **Apagar banco de dados** limpa vendas, cliente
 
 - So o administrador consegue executar
 - Confirme digitando `APAGAR` e a senha
-- A licenca atual e preservada quando existir
+- Os dados da empresa sao preservados quando existirem
 - O administrador logado e recriado para entrar de novo
 - Nao da para desfazer
 
@@ -297,8 +281,6 @@ Variaveis de ambiente relevantes:
 | --- | --- |
 | `PORT` | Porta HTTP (padrao `3000`) |
 | `HOST` | Interface de escuta (padrao `0.0.0.0`) |
-| `ERP_LICENCA_MASTER` | Senha mestre para gerar chaves de licenca |
-| `ERP_LICENCA_SECRETO` | Segredo HMAC das chaves de licenca |
 | `USER_LLM_API_KEY` / `USER_LLM_BASE_URL` / `USER_LLM_MODEL` | Assistente com IA (opcional) |
 
 ## Seguranca
@@ -311,7 +293,7 @@ Variaveis de ambiente relevantes:
 - Validacao de valores, tipos, status e datas no Financeiro
 - Uploads limitados a 25 MB por requisicao; ZIP de backup com limite de expansao e de tamanho (protecao contra zip bomb)
 - Indices criados automaticamente para vendas, financeiro, caixa e estoque
-- `PUT /api/config` aceita apenas chaves conhecidas; campos de licenca, backup e versao nao podem ser sobrescritos pela tela
+- `PUT /api/config` aceita apenas chaves conhecidas; campos internos, backup e versao nao podem ser sobrescritos pela tela
 
 ## Recursos extras
 

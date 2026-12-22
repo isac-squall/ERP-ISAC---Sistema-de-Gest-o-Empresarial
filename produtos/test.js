@@ -2,6 +2,22 @@ const assert = require('assert');
 const db = require('../database');
 const tipos = require('./tipos');
 
+const produtoTesteBusca = {
+  nome: 'PASTILHA FREIO TR',
+  marca: 'Marca Fictícia',
+  aplicacao: 'XRE 300 2009-2012, NX 400, Falcon',
+  descricao: 'Pastilha dianteira',
+  categoria: 'Freios',
+  codigo: 'PAST-123'
+};
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'pastilha Falcon'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'Falcon pastilha'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'Marca Fictícia pastilha'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'MÁRCA FÍCTÍCIA pastilha'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'pastilha XRE 2010'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'freio'), true);
+assert.strictEqual(tipos.produtoCorrespondeBusca(produtoTesteBusca, 'pastilha Honda'), false);
+
 function perto(a, b, msg) {
   assert.ok(Math.abs(Number(a) - Number(b)) < 0.005, `${msg}: esperado ${b}, obtido ${a}`);
 }
@@ -27,6 +43,17 @@ const tx = db.transaction(() => {
   const servico = ins.run(`${MARK} Formatacao`, 'TIPO-SERV', '', 80, 0, 0, 0, 'Teste', 'servico', 0, 0, 'UN').lastInsertRowid;
   const pesavel = ins.run(`${MARK} Queijo`, 'TIPO-KG', '', 40, 20, 1.5, 0, 'Teste', 'pesavel', 1, 1, 'KG').lastInsertRowid;
   const kit = ins.run(`${MARK} Combo`, 'TIPO-KIT', '', 30, 10, 0, 0, 'Teste', 'kit', 1, 0, 'UN').lastInsertRowid;
+  const pastilha = ins.run('PASTILHA FREIO TR', 'ACEITE-PASTILHA', 'Pastilha dianteira', 100, 50, 5, 0, 'Freios', 'produto', 1, 0, 'UN').lastInsertRowid;
+  db.prepare('UPDATE produtos SET marca=?, aplicacao=? WHERE id=?')
+    .run('Marca Fictícia', 'XRE 300 2009-2012, NX 400, Falcon', pastilha);
+  const pastilhaSalva = db.prepare('SELECT * FROM produtos WHERE id=?').get(pastilha);
+  assert.strictEqual(pastilhaSalva.marca, 'Marca Fictícia');
+  assert.strictEqual(pastilhaSalva.aplicacao, 'XRE 300 2009-2012, NX 400, Falcon');
+  assert.strictEqual(tipos.produtoCorrespondeBusca(pastilhaSalva, 'pastilha Falcon'), true);
+  assert.strictEqual(tipos.produtoCorrespondeBusca(pastilhaSalva, 'Falcon pastilha'), true);
+  assert.strictEqual(tipos.produtoCorrespondeBusca(pastilhaSalva, 'Marca Fictícia pastilha'), true);
+  assert.strictEqual(tipos.produtoCorrespondeBusca(pastilhaSalva, 'pastilha XRE 2010'), true);
+  assert.strictEqual(db.prepare('SELECT aplicacao FROM produtos WHERE id=?').get(garrafa).aplicacao, null);
   db.prepare('INSERT INTO produto_composicao (produto_id, item_id, quantidade) VALUES (?,?,?)').run(kit, pecaA, 2);
   db.prepare('INSERT INTO produto_composicao (produto_id, item_id, quantidade) VALUES (?,?,?)').run(kit, pecaB, 1);
 

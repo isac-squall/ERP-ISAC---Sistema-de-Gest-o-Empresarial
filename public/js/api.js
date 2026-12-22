@@ -15,9 +15,6 @@ const API = {
     let data = {};
     try { data = text ? JSON.parse(text) : {}; }
     catch { throw new Error(res.ok ? 'Resposta inválida do servidor' : 'Erro na requisição'); }
-    if (res.status === 402 && typeof window.mostrarBloqueioLicenca === 'function') {
-      window.mostrarBloqueioLicenca(data.licenca || data);
-    }
     if (res.status === 401 && url !== '/auth/login' && typeof window.erpSessaoExpirada === 'function') {
       window.erpSessaoExpirada();
     }
@@ -30,12 +27,6 @@ const API = {
   setupAdmin: (data) => API.request('/auth/setup', { method: 'POST', body: data }),
   me: () => API.request('/auth/me'),
   logout: () => API.request('/auth/logout', { method: 'POST', body: {} }),
-  licenca: {
-    get: () => API.request('/licenca'),
-    ativar: (chave) => API.request('/licenca/ativar', { method: 'POST', body: { chave } }),
-    validar: (chave) => API.request('/licenca/validar', { method: 'POST', body: { chave } }),
-    gerar: (d) => API.request('/licenca/gerar', { method: 'POST', body: d || {} })
-  },
   dashboard: () => API.request('/dashboard'),
   charts: (periodo) => API.request(`/dashboard/charts?periodo=${periodo || 'semana'}`),
   notificacoes: () => API.request('/notificacoes'),

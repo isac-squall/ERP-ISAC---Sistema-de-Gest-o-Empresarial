@@ -273,6 +273,7 @@ ensureColumn('produtos', 'tipo', "TEXT DEFAULT 'produto'");
 ensureColumn('produtos', 'controla_estoque', 'INTEGER DEFAULT 1');
 ensureColumn('produtos', 'fracionado', 'INTEGER DEFAULT 0');
 ensureColumn('produtos', 'marca', 'TEXT');
+ensureColumn('produtos', 'aplicacao', 'TEXT');
 ensureColumn('produtos', 'referencia', 'TEXT');
 ensureColumn('produtos', 'localizacao', 'TEXT');
 ensureColumn('produtos', 'comissao', 'REAL DEFAULT 0');

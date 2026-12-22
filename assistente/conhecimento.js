@@ -103,7 +103,7 @@ module.exports = [
     pagina: 'caixa',
     titulo: 'Abrir, movimentar e fechar o caixa',
     keywords: 'caixa abrir fechar entrada saida suprimento sangria movimento historico saldo financeiro',
-    conteudo: `Em Gerenciar caixa voce abre o caixa com valor inicial antes de vender. Com o caixa aberto aparecem total do caixa, vendas, cartao/PIX e venda liquida. Use Entrada (suprimento) e Saida (sangria): esses lancamentos alimentam Receita/Despesa no Financeiro em tempo real. Historico mostra sessoes anteriores. Fechar caixa encerra o dia. Sem caixa aberto o PDV nao vende.`,
+    conteudo: `Em Gerenciar caixa voce abre o caixa com valor inicial antes de vender. O total do caixa representa o dinheiro fisico: saldo inicial + entradas em dinheiro + vendas em dinheiro - saidas em dinheiro. Vendas e estornos de cartao/PIX aparecem separados e nao alteram esse numerario. Ao fechar, o saldo esperado considera somente os movimentos em dinheiro; o total de vendas continua incluindo todas as formas. Use Entrada (suprimento) e Saida (sangria): esses lancamentos alimentam Receita/Despesa no Financeiro em tempo real. Historico mostra sessoes anteriores. Sem caixa aberto o PDV nao vende. No PDV, o valor recebido deve cobrir o total em dinheiro, cartao ou PIX; o troco e calculado quando o valor recebido em dinheiro supera o total.`,
     passos: [
       'Abra Gerenciar caixa.',
       'Clique em Abrir caixa e informe o valor inicial.',
@@ -166,14 +166,16 @@ module.exports = [
     modulo: 'Produtos',
     sessao: 'Estoque e cadastro',
     pagina: 'produtos',
-    titulo: 'Produtos, estoque, codigo e promocao',
-    keywords: 'produto estoque preco codigo barras sku categoria categorias cadastro promocao foto minimo importar exportar csv excel xlsx xml json sql dose garrafa bebida consumo servico kit pesavel composicao fracionado',
-    conteudo: `Produtos controla nome, codigo de barras, descricao, preco de venda, preco de custo, estoque, estoque minimo, categoria, fornecedor, foto e promocao. A categoria vem do cadastro em Categorias (menu lateral ou botao na toolbar de Produtos): nome, descricao e quantidade de produtos. No formulario do produto escolha a categoria no select (botao + cria na hora). A lista de produtos filtra por categoria. Renomear a categoria atualiza os produtos; so e possivel excluir se nenhum produto ativo estiver nela. No cadastro escolha o tipo: Produto (estoque proprio), Servico (nao controla estoque), Kit (composicao; a venda baixa cada item) ou Pesavel (quantidade decimal, unidade KG). Estoque baixo gera alerta no sino. Ajuste de estoque registra movimento. No PDV o estoque e baixado na venda e devolvido se a venda for cancelada. Para bebidas por dose, cadastre a garrafa com estoque em unidades e a dose com Produzido a partir de = garrafa e Consumo por unidade = 1/doses (ex.: 20 doses = 0,05). A venda da dose baixa a fração da garrafa. Importar e Exportar na toolbar (e em Opcoes) aceitam Excel, CSV, TXT, JSON, XML, SQL, HTML e Markdown. Na importacao, produto com o mesmo codigo de barras ou o mesmo nome e atualizado; os demais sao cadastrados. Campos obrigatorios: nome, codigo, preco e estoque. Use Exportar > Baixar modelo para o layout.`,
+    titulo: 'Produtos, compatibilidade, estoque e promocao',
+    keywords: 'produto estoque preco codigo barras sku marca referencia aplicacao compativel veiculo modelo ano categoria categorias cadastro promocao foto minimo importar exportar csv excel xlsx xml json sql dose garrafa bebida consumo servico kit pesavel composicao fracionado',
+    conteudo: `Produtos controla nome, codigo de barras, descricao, preco de venda, preco de custo, estoque, estoque minimo, categoria, fornecedor, foto e promocao. O cadastro tambem inclui Marca, Referencia e Aplicacao / Compativel com para relacionar pecas a veiculos, modelos e anos. A busca aceita termos em qualquer ordem, ignora acentos e pesquisa nome, marca, aplicacao, descricao, categoria, codigo e ID; um ano dentro de uma faixa (por exemplo, 2010 em 2009-2012) tambem encontra o produto. A categoria vem do cadastro em Categorias (menu lateral ou botao na toolbar de Produtos): nome, descricao e quantidade de produtos. No formulario do produto escolha a categoria no select (botao + cria na hora). A lista de produtos filtra por categoria. Renomear a categoria atualiza os produtos; so e possivel excluir se nenhum produto ativo estiver nela. No cadastro escolha o tipo: Produto (estoque proprio), Servico (nao controla estoque), Kit (composicao; a venda baixa cada item) ou Pesavel (quantidade decimal, unidade KG). Estoque baixo gera alerta no sino. Ajuste de estoque registra movimento. No PDV o estoque e baixado na venda e devolvido se a venda for cancelada. Para bebidas por dose, cadastre a garrafa com estoque em unidades e a dose com Produzido a partir de = garrafa e Consumo por unidade = 1/doses (ex.: 20 doses = 0,05). A venda da dose baixa a fração da garrafa. Importar e Exportar na toolbar (e em Opcoes) aceitam Excel, CSV, TXT, JSON, XML, SQL, HTML e Markdown. Na importacao, produto com o mesmo codigo de barras ou o mesmo nome e atualizado; os demais sao cadastrados. Campos obrigatorios: nome, codigo, preco e estoque. Use Exportar > Baixar modelo para o layout.`,
     passos: [
       'Abra Categorias para cadastrar os grupos de estoque, ou use o botao Categorias em Produtos.',
       'Abra Produtos e clique em Adicionar ou use Importar.',
       'Escolha o tipo: Produto, Servico, Kit ou Pesavel.',
       'Informe nome, preco, estoque e escolha a categoria no select.',
+      'Preencha Marca, Referencia e Aplicacao / Compativel com; informe modelos e anos, se aplicavel.',
+      'Combine termos na busca; ela ignora acentos e encontra anos dentro de faixas, como 2010 em 2009-2012.',
       'Para dose: escolha a garrafa em Produzido a partir de e o consumo (ex.: 0,05).',
       'Para kit: adicione os itens da composicao com a quantidade de cada um.',
       'Se quiser, cadastre codigo de barras para a lupa do PDV.',
@@ -503,8 +505,8 @@ module.exports = [
     sessao: 'Cupom e PDV',
     pagina: 'configuracoes',
     titulo: 'Personalizar cupom e taxas',
-    keywords: 'configuracao cupom taxa cartao credito debito quantidade pdv nfce certificado csc sefaz zona critica apagar banco dados licenca empresa loja logo cnpj whatsapp vitrine site catalogo pix chave qrcode',
-    conteudo: `Configuracoes comeca com Editar empresa: nome da loja, logo (PNG/JPG ate 2MB), telefone, WhatsApp da loja, e-mail, Instagram, cidade, estado, endereco e CNPJ. Esses dados aparecem no login, na sidebar, no cupom e na vitrine publica /loja. O WhatsApp da loja recebe os pedidos do catalogo digital. Abaixo vem cupom, taxas do PDV, chave PIX (CPF, CNPJ, e-mail, celular ou aleatoria) e NFC-e. Com a chave PIX preenchida, o PDV gera o QR Code ao finalizar em PIX. A Zona critica no rodape apaga vendas, clientes, produtos, usuarios e configuracoes; a licenca e os dados da empresa sao preservados. So o administrador, digitando APAGAR e a senha, consegue executar.`,
+    keywords: 'configuracao cupom taxa cartao credito debito quantidade pdv nfce certificado csc sefaz zona critica apagar banco dados empresa loja logo cnpj whatsapp vitrine site catalogo pix chave qrcode',
+    conteudo: `Configuracoes comeca com Editar empresa: nome da loja, logo (PNG/JPG ate 2MB), telefone, WhatsApp da loja, e-mail, Instagram, cidade, estado, endereco e CNPJ. Esses dados aparecem no login, na sidebar, no cupom e na vitrine publica /loja. O WhatsApp da loja recebe os pedidos do catalogo digital. Abaixo vem cupom, taxas do PDV, chave PIX (CPF, CNPJ, e-mail, celular ou aleatoria) e NFC-e. Com a chave PIX preenchida, o PDV gera o QR Code ao finalizar em PIX. A Zona critica no rodape apaga vendas, clientes, produtos, usuarios e configuracoes; os dados da empresa sao preservados. So o administrador, digitando APAGAR e a senha, consegue executar.`,
     passos: [
       'Clique na engrenagem ou em Configuracoes.',
       'Em Editar empresa, preencha nome, logo, telefone, WhatsApp da loja, e-mail, Instagram, endereco e CNPJ e clique em Salvar empresa.',
@@ -552,30 +554,13 @@ module.exports = [
     sessao: 'Ferramentas',
     pagina: 'dashboard',
     titulo: 'Sino, tema, calculadora e tela cheia',
-    keywords: 'sino notificacao tema escuro claro calculadora tela cheia engrenagem licenca computador ativar',
-    conteudo: `No cabecalho: sino (notificacoes de estoque, OS pronta e contas atrasadas), icone de computador (Informacoes do computador: status da licenca, BIOS, UUID e disco), engrenagem (configuracoes), interruptor (tema claro/escuro), calculadora e tela cheia. O nome do usuario abre o menu Sair.`,
+    keywords: 'sino notificacao tema escuro claro calculadora tela cheia engrenagem',
+    conteudo: `No cabecalho: sino (notificacoes de estoque, OS pronta e contas atrasadas), engrenagem (configuracoes), interruptor (tema claro/escuro), calculadora e tela cheia. O nome do usuario abre o menu Sair.`,
     passos: [
       'Sino: ver alertas.',
-      'Icone de computador: status da licenca e IDs da maquina.',
       'Engrenagem: configuracoes.',
       'Interruptor: tema claro ou escuro.',
       'Calculadora e expandir: ferramentas rapidas.'
-    ]
-  },
-  {
-    id: 'licenca',
-    modulo: 'Licenca',
-    sessao: 'Mensalidade e ativacao',
-    pagina: 'dashboard',
-    titulo: 'Ativar a licenca da mensalidade',
-    keywords: 'licenca mensalidade teste ativar chave computador bios uuid disco bloqueado vencido erpISAC',
-    conteudo: `O ERP inicia em teste de 30 dias. O icone de computador no cabecalho abre Informacoes do computador: status (Teste/Ativado/Vencido), tempo restante, BIOS Serial, UUID e Disco Serial. A chave de ativacao tem o formato ERPISAC-AAAAMMDD-XXXX-XXXXXXXX e vale so para esta maquina. Use Validar neste PC para conferir se a chave pertence a esta maquina antes de ativar; a mensagem informa Chave invalida, Chave de outra maquina ou Chave vencida. Se o teste ou a mensalidade vencer, o sistema bloqueia as telas e as APIs (HTTP 402) ate ativar. Login e o modal de licenca continuam liberados. O fornecedor gera a chave no proprio modal com a senha mestre (use o icone de olho para mostrar ou ocultar a senha). A Zona critica preserva a licenca.`,
-    passos: [
-      'Clique no icone de computador no cabecalho.',
-      'Confira status, tempo restante e os tres IDs da maquina.',
-      'Cole a chave de ativacao (formato ERPISAC-...) e clique em Validar neste PC.',
-      'Se a chave for valida para esta maquina, clique em Ativar.',
-      'Se o sistema estiver bloqueado, use Informacoes do computador na tela de bloqueio.'
     ]
   },
   {

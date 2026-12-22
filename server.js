@@ -12,6 +12,7 @@ const comprasXml = require('./compras/xml');
 const rhMod = require('./rh');
 const ecomMod = require('./ecommerce');
 const gerenciaMod = require('./gerencia');
+const pagamentoMod = require('./vendas/pagamento');
 const crmMod = require('./crm');
 const contratosMod = require('./contratos');
 const osMod = require('./ordens-servico');
@@ -21,9 +22,12 @@ const producaoMod = require('./producao');
 const backupMod = require('./backup');
 const contador = require('./contador');
 const dre = require('./dre');
-const licenca = require('./licenca');
 const pixMod = require('./pix');
 const { hashSenha, verificarSenha, precisaAtualizar } = require('./senha');
+
+db.function('produto_busca_corresponde', (valor, termo) =>
+  produtosTipos.produtoCorrespondeBusca({ nome: valor }, termo) ? 1 : 0
+);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -151,11 +155,6 @@ const limitarLogin = criarLimitador({
   max: 20,
   mensagem: 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.'
 });
-const limitarLicenca = criarLimitador({
-  janelaMs: 60 * 1000,
-  max: 30,
-  mensagem: 'Muitas tentativas. Aguarde um minuto e tente novamente.'
-});
 const limitarAcaoCritica = criarLimitador({
   janelaMs: 5 * 60 * 1000,
   max: 10,
@@ -168,8 +167,6 @@ function rotaPublica(req) {
   if (p === '/api/auth/login' && m === 'POST') return true;
   if (p === '/api/auth/setup-status' && m === 'GET') return true;
   if (p === '/api/auth/setup' && m === 'POST') return true;
-  if (p === '/api/licenca' && m === 'GET') return true;
-  if ((p === '/api/licenca/ativar' || p === '/api/licenca/validar') && m === 'POST') return true;
   if (p === '/api/empresa' && m === 'GET') return true;
   if (p.startsWith('/api/loja') && m === 'GET') return true;
   if (p.startsWith('/api/webhooks/') && m === 'POST') return true;
@@ -227,7 +224,6 @@ function permissoesDaRota(req) {
   if (p.startsWith('/api/contador/extrato')) return ['contador-extrato'];
   if (p.startsWith('/api/contador/sped')) return ['contador-sped'];
   if (p.startsWith('/api/contador')) return null;
-  if (p.startsWith('/api/licenca')) return ['configuracoes'];
   return null;
 }
 
@@ -237,41 +233,6 @@ function exigirAdmin(req, res, next) {
   }
   next();
 }
-
-app.get('/api/licenca', (req, res) => {
-  try { res.json(licenca.publico()); }
-  catch (err) { res.status(500).json({ error: err.message || 'Falha ao ler licenca' }); }
-});
-
-app.post('/api/licenca/ativar', (req, res) => {
-  try {
-    const st = licenca.ativar(req.body?.chave);
-    res.json({ message: 'Licenca ativada', ...st });
-  } catch (err) {
-    res.status(err.status || 400).json({ error: err.message || 'Falha ao ativar licenca' });
-  }
-});
-
-app.post('/api/licenca/validar', (req, res) => {
-  try {
-    res.json(licenca.validar(req.body?.chave));
-  } catch (err) {
-    res.status(err.status || 400).json({ error: err.message || 'Falha ao validar chave' });
-  }
-});
-
-app.use((req, res, next) => {
-  if (!req.path.startsWith('/api')) return next();
-  if (licenca.rotaLivre(req) || rotaPublica(req)) return next();
-  const st = licenca.publico();
-  if (st.bloqueada) {
-    return res.status(402).json({
-      error: st.motivo || 'Sistema bloqueado. Ative a licenca da mensalidade.',
-      licenca: st
-    });
-  }
-  next();
-});
 
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api')) return next();
@@ -293,15 +254,6 @@ app.use((req, res, next) => {
   const possui = new Set(req.usuario?.permissoes || []);
   if (exigidas.some(p => possui.has(p))) return next();
   return res.status(403).json({ error: 'Voce nao tem permissao para executar esta acao.' });
-});
-
-app.post('/api/licenca/gerar', exigirAdmin, limitarLicenca, (req, res) => {
-  try {
-    const r = licenca.gerar(req.body || {});
-    res.json({ message: 'Chave gerada', ...r });
-  } catch (err) {
-    res.status(err.status || 400).json({ error: err.message || 'Falha ao gerar chave' });
-  }
 });
 
 function paginate(query, params, page = 1, limit = 15, search = '') {
@@ -653,13 +605,9 @@ app.get('/api/pix/qr', (req, res) => {
   }
 });
 
-function isLicencaKey(chave) {
-  return /licen|serial/i.test(String(chave || ''));
-}
-
 function isPreservedConfigKey(chave) {
   const k = String(chave || '');
-  return isLicencaKey(chave) || k.startsWith('empresa_') || k.startsWith('ecommerce_') || k.startsWith('pix_') || k.startsWith('crm_prob_');
+  return k.startsWith('empresa_') || k.startsWith('ecommerce_') || k.startsWith('pix_') || k.startsWith('crm_prob_');
 }
 
 function onlyDigits(v) {
@@ -807,7 +755,7 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
   if (!senha) return res.status(400).json({ error: 'Informe a senha do administrador' });
   if (!verificarSenha(senha, admin.senha)) return res.status(401).json({ error: 'Senha invalida' });
 
-  const licencas = db.prepare('SELECT chave, valor FROM config').all().filter(r => isPreservedConfigKey(r.chave));
+  const configsPreservadas = db.prepare('SELECT chave, valor FROM config').all().filter(r => isPreservedConfigKey(r.chave));
   const defaults = {
     cupom_titulo: '',
     cupom_cabecalho: '',
@@ -884,12 +832,11 @@ app.post('/api/config/apagar-banco', limitarAcaoCritica, (req, res) => {
       );
       const insCfg = db.prepare('INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor');
       for (const [chave, valor] of Object.entries(defaults)) insCfg.run(chave, valor);
-      for (const row of licencas) insCfg.run(row.chave, row.valor);
+      for (const row of configsPreservadas) insCfg.run(row.chave, row.valor);
     });
     tx();
     res.json({
       message: 'Banco de dados apagado',
-      licenca_preservada: licencas.length > 0,
       admin: { email: admin.email }
     });
   } catch (err) {
@@ -3309,41 +3256,36 @@ app.get('/api/estoque', (req, res) => {
 // ============ PRODUTOS ============
 app.get('/api/produtos', (req, res) => {
   const { search = '', page = 1, limit = 15, categoria } = req.query;
-  let query = `SELECT p.*, f.nome as fornecedor_nome, o.nome as estoque_origem_nome, o.estoque as estoque_origem_qtd,
+  const where = ['p.ativo = 1'];
+  const params = [];
+  if (search) {
+    const camposBusca = ['p.nome', 'p.marca', 'p.aplicacao', 'p.descricao', 'p.categoria', 'p.codigo', 'CAST(p.id AS TEXT)'];
+    const termos = String(search).trim().split(/\s+/).filter(Boolean);
+    for (const termo of termos) {
+      where.push(`(${camposBusca.map(campo => `produto_busca_corresponde(${campo}, ?)`).join(' OR ')})`);
+      params.push(...camposBusca.map(() => termo));
+    }
+  }
+  if (categoria) {
+    where.push('lower(IFNULL(p.categoria,\'\')) = lower(?)');
+    params.push(String(categoria).trim());
+  }
+  const whereSql = where.join(' AND ');
+  const query = `SELECT p.*, f.nome as fornecedor_nome, o.nome as estoque_origem_nome, o.estoque as estoque_origem_qtd,
     (SELECT COUNT(*) FROM promocoes pr WHERE pr.produto_id = p.id AND pr.ativo = 1
       AND (pr.data_inicio IS NULL OR date(pr.data_inicio) <= date('now','localtime'))
       AND (pr.data_fim IS NULL OR date(pr.data_fim) >= date('now','localtime'))) as promocao_ativa
     FROM produtos p
     LEFT JOIN fornecedores f ON p.fornecedor_id = f.id
     LEFT JOIN produtos o ON o.id = p.estoque_origem_id
-    WHERE p.ativo = 1`;
-  const params = [];
-  if (search) {
-    query += ' AND (p.nome LIKE ? OR p.codigo LIKE ? OR p.categoria LIKE ?)';
-    const s = `%${search}%`;
-    params.push(s, s, s);
-  }
-  if (categoria) {
-    query += ' AND lower(IFNULL(p.categoria,\'\')) = lower(?)';
-    params.push(String(categoria).trim());
-  }
-  query += ' ORDER BY p.nome ASC';
-  let countQuery = 'SELECT COUNT(*) as total FROM produtos p WHERE p.ativo = 1';
-  const countParams = [];
-  if (search) {
-    countQuery += ' AND (p.nome LIKE ? OR p.codigo LIKE ? OR p.categoria LIKE ?)';
-    const s = `%${search}%`;
-    countParams.push(s, s, s);
-  }
-  if (categoria) {
-    countQuery += ' AND lower(IFNULL(p.categoria,\'\')) = lower(?)';
-    countParams.push(String(categoria).trim());
-  }
-  const total = db.prepare(countQuery).get(...countParams)?.total || 0;
-  const offset = (page - 1) * limit;
-  const data = db.prepare(`${query} LIMIT ? OFFSET ?`).all(...params, +limit, offset)
+    WHERE ${whereSql} ORDER BY p.nome ASC`;
+  const total = db.prepare(`SELECT COUNT(*) as total FROM produtos p WHERE ${whereSql}`).get(...params)?.total || 0;
+  const pagina = Math.max(1, parseInt(page, 10) || 1);
+  const limite = Math.max(1, parseInt(limit, 10) || 15);
+  const offset = (pagina - 1) * limite;
+  const data = db.prepare(`${query} LIMIT ? OFFSET ?`).all(...params, limite, offset)
     .map(p => enriquecerProduto(p));
-  res.json({ data, total, page: +page, limit: +limit, totalPages: Math.ceil(total / limit) || 1 });
+  res.json({ data, total, page: pagina, limit: limite, totalPages: Math.ceil(total / limite) || 1 });
 });
 
 function itensComposicao(produtoId) {
@@ -3390,6 +3332,7 @@ function enriquecerProduto(p) {
 app.get('/api/produtos/all', (req, res) => {
   const rows = db.prepare(`
     SELECT p.id, p.nome, p.preco, p.preco_custo, p.estoque, p.codigo, p.categoria,
+      p.marca, p.aplicacao, p.descricao,
       p.tipo, p.controla_estoque, p.fracionado, p.unidade,
       p.estoque_origem_id, p.estoque_consumo, o.nome as estoque_origem_nome, o.estoque as estoque_origem_qtd
     FROM produtos p
@@ -3567,6 +3510,7 @@ function camposProduto(body, produtoId) {
     controla_estoque: controla,
     fracionado,
     marca: body.marca || null,
+    aplicacao: body.aplicacao || null,
     referencia: body.referencia || null,
     localizacao: body.localizacao || null,
     comissao: Number(body.comissao) || 0,
@@ -3600,11 +3544,11 @@ app.post('/api/produtos', (req, res) => {
   const txn = db.transaction(() => {
     const result = db.prepare(`INSERT INTO produtos
       (nome, codigo, descricao, preco, preco_custo, foto, estoque, estoque_minimo, categoria, fornecedor_id, ncm, cfop, unidade, origem,
-       estoque_origem_id, estoque_consumo, tipo, controla_estoque, fracionado, marca, referencia, localizacao, comissao, tempo_servico, garantia_dias)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+       estoque_origem_id, estoque_consumo, tipo, controla_estoque, fracionado, marca, aplicacao, referencia, localizacao, comissao, tempo_servico, garantia_dias)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       nome, codigo, descricao, preco || 0, preco_custo || 0, foto || null, extra.estoque, estoque_minimo || 0, categoriaNome, fornecedor_id || null,
       ncm || '00000000', cfop || '5102', extra.unidade, origem || '0', extra.estoque_origem_id, extra.estoque_consumo,
-      extra.tipo, extra.controla_estoque, extra.fracionado, extra.marca, extra.referencia, extra.localizacao,
+      extra.tipo, extra.controla_estoque, extra.fracionado, extra.marca, extra.aplicacao, extra.referencia, extra.localizacao,
       extra.comissao, extra.tempo_servico, extra.garantia_dias
     );
     if (extra.tipo === 'kit') salvarComposicao(result.lastInsertRowid, extra.composicao);
@@ -3623,10 +3567,10 @@ app.put('/api/produtos/:id', (req, res) => {
   const txn = db.transaction(() => {
     db.prepare(`UPDATE produtos SET nome=?, codigo=?, descricao=?, preco=?, preco_custo=?, foto=?, estoque=?, estoque_minimo=?, categoria=?,
       fornecedor_id=?, ncm=?, cfop=?, unidade=?, origem=?, estoque_origem_id=?, estoque_consumo=?, tipo=?, controla_estoque=?, fracionado=?,
-      marca=?, referencia=?, localizacao=?, comissao=?, tempo_servico=?, garantia_dias=? WHERE id=?`).run(
+      marca=?, aplicacao=?, referencia=?, localizacao=?, comissao=?, tempo_servico=?, garantia_dias=? WHERE id=?`).run(
       nome, codigo, descricao, preco || 0, preco_custo || 0, foto || null, extra.estoque, estoque_minimo || 0, categoriaNome, fornecedor_id || null,
       ncm || '00000000', cfop || '5102', extra.unidade, origem || '0', extra.estoque_origem_id, extra.estoque_consumo,
-      extra.tipo, extra.controla_estoque, extra.fracionado, extra.marca, extra.referencia, extra.localizacao,
+      extra.tipo, extra.controla_estoque, extra.fracionado, extra.marca, extra.aplicacao, extra.referencia, extra.localizacao,
       extra.comissao, extra.tempo_servico, extra.garantia_dias, req.params.id
     );
     if (extra.tipo === 'kit') salvarComposicao(req.params.id, extra.composicao);
@@ -4050,11 +3994,6 @@ function hojeIso() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function isFiado(forma) {
-  const f = String(forma || '').toLowerCase();
-  return f.includes('fiado') || f.includes('credi');
-}
-
 function taxaOperadora(cfg, forma, bruto) {
   const f = String(forma || '');
   let pct = 0;
@@ -4225,7 +4164,7 @@ function estornarFinanceiroVenda(vendaId, motivo) {
 
 function lancarVendaNoFinanceiro({ vendaId, clienteId, clienteNome, forma, bruto, taxa, liquido, parcelas }) {
   const hoje = hojeIso();
-  const fiado = isFiado(forma);
+  const fiado = pagamentoMod.isFiado(forma);
   const nParcelas = Math.max(1, Number(parcelas) || 1);
   if (fiado) {
     const valorParcela = bruto / nParcelas;
@@ -4308,6 +4247,7 @@ app.get('/api/caixa/status', (req, res) => {
       COALESCE(SUM(CASE WHEN tipo='Abertura' THEN valor ELSE 0 END),0) AS abertura,
       COALESCE(SUM(CASE WHEN tipo='Entrada' THEN valor ELSE 0 END),0) AS entradas,
       COALESCE(SUM(CASE WHEN tipo='Saída' THEN valor ELSE 0 END),0) AS saidas,
+      COALESCE(SUM(CASE WHEN tipo='Saída' AND (forma_pagamento IS NULL OR forma_pagamento='Dinheiro') THEN valor ELSE 0 END),0) AS saidas_dinheiro,
       COALESCE(SUM(CASE WHEN tipo IN ('Entrada','Venda realizada') AND (forma_pagamento IS NULL OR forma_pagamento='Dinheiro') THEN valor ELSE 0 END),0) AS dinheiro
     FROM caixa WHERE 1=1 ${filtro}
   `).get(...params);
@@ -4319,7 +4259,7 @@ app.get('/api/caixa/status', (req, res) => {
     FROM vendas WHERE status != 'Cancelada' ${desde ? 'AND criado_em >= ?' : ''}
   `).get(...params);
 
-  const totalCaixa = mov.abertura + mov.dinheiro - mov.saidas;
+  const totalCaixa = mov.abertura + mov.dinheiro - mov.saidas_dinheiro;
   res.json({
     ...status,
     aberto: status?.aberto === 1,
@@ -4329,6 +4269,7 @@ app.get('/api/caixa/status', (req, res) => {
     venda_liquida: vendas.total - vendas.taxas,
     entradas: mov.entradas,
     saidas: mov.saidas,
+    saidas_dinheiro: mov.saidas_dinheiro,
     saldo: totalCaixa
   });
 });
@@ -4361,7 +4302,10 @@ app.post('/api/caixa/fechar', (req, res) => {
       COALESCE(SUM(CASE WHEN tipo='Abertura' THEN valor ELSE 0 END),0) AS abertura,
       COALESCE(SUM(CASE WHEN tipo='Entrada' THEN valor ELSE 0 END),0) AS entradas,
       COALESCE(SUM(CASE WHEN tipo='Saída' THEN valor ELSE 0 END),0) AS saidas,
-      COALESCE(SUM(CASE WHEN tipo='Venda realizada' THEN valor ELSE 0 END),0) AS vendas
+      COALESCE(SUM(CASE WHEN tipo='Venda realizada' THEN valor ELSE 0 END),0) AS vendas,
+      COALESCE(SUM(CASE WHEN tipo='Entrada' AND (forma_pagamento IS NULL OR forma_pagamento='Dinheiro') THEN valor ELSE 0 END),0) AS entradas_dinheiro,
+      COALESCE(SUM(CASE WHEN tipo='Saída' AND (forma_pagamento IS NULL OR forma_pagamento='Dinheiro') THEN valor ELSE 0 END),0) AS saidas_dinheiro,
+      COALESCE(SUM(CASE WHEN tipo='Venda realizada' AND (forma_pagamento IS NULL OR forma_pagamento='Dinheiro') THEN valor ELSE 0 END),0) AS vendas_dinheiro
     FROM caixa WHERE 1=1 ${filtro}
   `).get(...params);
   const calc = gerenciaMod.calcularFechamento(mov);
@@ -4535,7 +4479,7 @@ function criarVendaInterna({
     err.status = 400;
     throw err;
   }
-  const fiado = isFiado(forma_pagamento);
+  const fiado = pagamentoMod.isFiado(forma_pagamento);
   if (fiado && !cliente_id) {
     const err = new Error('Selecione um cliente cadastrado para venda fiado.');
     err.status = 400;
@@ -4559,12 +4503,12 @@ function criarVendaInterna({
       subtotal += item.quantidade * item.preco_unitario;
     }
     const desc = desconto || 0;
-    const total = Math.max(0, subtotal - desc);
+    const total = Math.round(Math.max(0, subtotal - desc) * 100) / 100;
     const op = taxaOperadora(cfg, forma_pagamento, total);
     const taxa = fiado ? 0 : op.taxa;
     const liquido = fiado ? total : op.liquido;
-    const recebido = fiado ? 0 : (valor_recebido != null ? Number(valor_recebido) : total);
-    const troco = fiado ? 0 : Math.max(0, recebido - total);
+    const recebido = pagamentoMod.normalizarRecebimento(forma_pagamento, total, valor_recebido);
+    const troco = fiado ? 0 : Math.round(Math.max(0, recebido - total) * 100) / 100;
     const qtdParcelas = parcelas || 1;
     const venda = insertVenda.run(
       cliente_id || null, total, desc, forma_pagamento, usuario_id, recebido, troco, qtdParcelas, taxa,
@@ -4701,7 +4645,7 @@ app.post('/api/vendas/:id/cancelar', async (req, res) => {
       }
     }
     db.prepare("UPDATE vendas SET status='Cancelada' WHERE id=?").run(req.params.id);
-    if (!isFiado(venda.forma_pagamento)) {
+    if (!pagamentoMod.isFiado(venda.forma_pagamento)) {
       db.prepare('INSERT INTO caixa (tipo, descricao, valor, forma_pagamento, usuario_id) VALUES (?,?,?,?,?)')
         .run('Saída', `Cancelamento venda #${req.params.id}`, venda.total, venda.forma_pagamento, venda.usuario_id);
     }

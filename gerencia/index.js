@@ -90,12 +90,18 @@ function itensParaVenda(itens) {
   return out;
 }
 
-function calcularFechamento({ abertura, entradas, vendas, saidas }) {
+function calcularFechamento({
+  abertura, entradas, vendas, saidas,
+  entradas_dinheiro = entradas, vendas_dinheiro = vendas, saidas_dinheiro = saidas
+}) {
   const a = arredMoney(abertura);
   const e = arredMoney(entradas);
   const v = arredMoney(vendas);
   const s = arredMoney(saidas);
-  return { abertura: a, entradas: e, vendas: v, saidas: s, saldo: arredMoney(a + e + v - s) };
+  const saldo = arredMoney(
+    a + arredMoney(entradas_dinheiro) + arredMoney(vendas_dinheiro) - arredMoney(saidas_dinheiro)
+  );
+  return { abertura: a, entradas: e, vendas: v, saidas: s, saldo };
 }
 
 function deltaInventario(atual, contado) {

@@ -39,6 +39,18 @@ assert.strictEqual(itens[0].preco_unitario, 15.5);
 
 const fech = gerencia.calcularFechamento({ abertura: 100, entradas: 20, vendas: 50, saidas: 10 });
 assert.strictEqual(fech.saldo, 160);
+const fechComNaoDinheiro = gerencia.calcularFechamento({
+  abertura: 100,
+  entradas: 20,
+  vendas: 50,
+  saidas: 10,
+  entradas_dinheiro: 5,
+  vendas_dinheiro: 15,
+  saidas_dinheiro: 3
+});
+assert.deepStrictEqual(fechComNaoDinheiro, {
+  abertura: 100, entradas: 20, vendas: 50, saidas: 10, saldo: 117
+});
 assert.strictEqual(gerencia.deltaInventario(10, 8), -2);
 assert.strictEqual(gerencia.validarContagem(0), 0);
 try {

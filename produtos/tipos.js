@@ -71,6 +71,42 @@ function rotuloTipo(tipo) {
   return 'Produto';
 }
 
+function normalizarBusca(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function anoDentroDeFaixa(termo, valor) {
+  if (!/^(19|20)\d{2}$/.test(termo)) return false;
+  const ano = Number(termo);
+  const faixas = valor.matchAll(/\b((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})\b/g);
+  for (const faixa of faixas) {
+    const inicio = Number(faixa[1]);
+    const fim = Number(faixa[2]);
+    if (ano >= Math.min(inicio, fim) && ano <= Math.max(inicio, fim)) return true;
+  }
+  return false;
+}
+
+function produtoCorrespondeBusca(produto, consulta) {
+  const termos = normalizarBusca(consulta).trim().split(/\s+/).filter(Boolean);
+  if (!termos.length) return true;
+  const campos = [
+    produto.nome,
+    produto.marca,
+    produto.aplicacao,
+    produto.descricao,
+    produto.categoria,
+    produto.codigo,
+    produto.id
+  ].map(normalizarBusca);
+  return termos.every(termo => campos.some(valor =>
+    valor.includes(termo) || anoDentroDeFaixa(termo, valor)
+  ));
+}
+
 module.exports = {
   TIPOS,
   normalizarTipo,
@@ -79,5 +115,7 @@ module.exports = {
   ehFracionado,
   arred,
   calcularEstoqueDisponivel,
-  rotuloTipo
+  rotuloTipo,
+  normalizarBusca,
+  produtoCorrespondeBusca
 };
