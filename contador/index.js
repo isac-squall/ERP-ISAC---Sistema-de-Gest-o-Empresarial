@@ -227,6 +227,85 @@ function zipXmlFiscal(query) {
   };
 }
 
+function mesesNoPeriodo(from, to) {
+  const inicio = new Date(`${from}T00:00:00Z`);
+  const fim = new Date(`${to}T00:00:00Z`);
+  if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fim.getTime())
+      || inicio.toISOString().slice(0, 10) !== from || fim.toISOString().slice(0, 10) !== to || inicio > fim) {
+    const err = new Error('Informe um período válido para gerar o pacote do contador');
+    err.status = 400;
+    throw err;
+  }
+  const meses = [];
+  const atual = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), 1));
+  const ultimo = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth(), 1));
+  while (atual <= ultimo) {
+    meses.push(`${atual.getUTCFullYear()}-${String(atual.getUTCMonth() + 1).padStart(2, '0')}`);
+    if (meses.length > 24) {
+      const err = new Error('O pacote do contador aceita no máximo 24 meses por vez');
+      err.status = 400;
+      throw err;
+    }
+    atual.setUTCMonth(atual.getUTCMonth() + 1);
+  }
+  return meses;
+}
+
+function pacoteContador(query) {
+  const periodo = parsePeriodo(query);
+  const meses = mesesNoPeriodo(periodo.from, periodo.to);
+  const xmls = coletarXmlsFiscais({ de: periodo.from, ate: periodo.to });
+  const files = [];
+  for (const r of xmls.nfce) files.push({ name: `XML/NFCe/${nomeXml('NFCe', r)}`, data: Buffer.from(r.xml, 'utf8') });
+  for (const r of xmls.nfe) files.push({ name: `XML/NFe/${nomeXml('NFe', r)}`, data: Buffer.from(r.xml, 'utf8') });
+  for (const r of xmls.nfse) files.push({ name: `XML/NFSe/${nomeXml('NFSe', r)}`, data: Buffer.from(r.xml, 'utf8') });
+  for (const r of xmls.entradas) files.push({ name: `XML/Entradas/${nomeXml('NFe-entrada', r)}`, data: Buffer.from(r.xml, 'utf8') });
+
+  const compras = comprasCsv(query);
+  const extrato = extratoCsv(query);
+  const txt = extratoTxt(query);
+  files.push({ name: `Relatorios/${compras.nome}`, data: Buffer.from(compras.texto, 'utf8') });
+  files.push({ name: `Relatorios/${extrato.nome}`, data: Buffer.from(extrato.texto, 'utf8') });
+  files.push({ name: `Relatorios/${txt.nome}`, data: Buffer.from(txt.texto, 'utf8') });
+
+  const spedArquivos = [];
+  for (const mes of meses) {
+    const sped = gerarSped({ mes });
+    const nome = `SPED/SPED-Fiscal-simplificado-${mes.replace('-', '')}.txt`;
+    files.push({ name: nome, data: Buffer.from(sped.texto, 'utf8') });
+    spedArquivos.push(nome);
+  }
+
+  const listaNfce = [
+    ['ID', 'Numero', 'Serie', 'Chave', 'Status', 'Data', 'Valor'].join(';'),
+    ...xmls.nfce.map(n => [
+      n.id, n.numero || '', n.serie || '', csvEscape(n.chave), csvEscape(n.status),
+      csvEscape(n.data_ref), moneyBr(n.venda_total)
+    ].join(';'))
+  ].join('\r\n');
+  files.push({ name: 'Relatorios/NFCe-emitidas.csv', data: Buffer.from(`\ufeff${listaNfce}`, 'utf8') });
+
+  const manifesto = [
+    'Pacote para o contador - ERP ISAC',
+    `Periodo: ${xmls.from} a ${xmls.to}`,
+    '',
+    `XML NFC-e: ${xmls.nfce.length}`,
+    `XML NF-e modelo 55: ${xmls.nfe.length}`,
+    `XML NFS-e: ${xmls.nfse.length}`,
+    `XML de entrada: ${xmls.entradas.length}`,
+    'Relatorios: compras CSV, extrato CSV/TXT e NFC-e emitidas CSV',
+    `SPED fiscal simplificado: ${spedArquivos.length} arquivo(s) (${meses.join(', ')})`,
+    '',
+    'A pasta XML reúne documentos fiscais disponíveis no período.',
+    'NF-e/NFS-e podem ser simuladas; confira a autorização e o ambiente antes de encaminhar.',
+    'Os arquivos SPED desta entrega são simplificados e devem ser conferidos pelo contador antes de qualquer transmissão.'
+  ].join('\r\n');
+  files.unshift({ name: 'LEIA-ME.txt', data: Buffer.from(manifesto, 'utf8') });
+
+  const nome = `pacote-contador-${xmls.from.replace(/-/g, '')}-${xmls.to.replace(/-/g, '')}.zip`;
+  return { buf: backupMod.zipStore(files), nome, qtd: files.length, de: xmls.from, ate: xmls.to };
+}
+
 function listarCompras(query) {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.max(1, Math.min(100, Number(query.limit) || 15));
@@ -583,6 +662,7 @@ module.exports = {
   zipXmlNfe,
   resumoXmlFiscal,
   zipXmlFiscal,
+  pacoteContador,
   coletarXmlsFiscais,
   listarCompras,
   comprasCsv,

@@ -36,9 +36,11 @@ const PAGES = {
   'contador-xml': { title: 'Pacote XML fiscal', breadcrumb: 'Dashboard / Contador / Pacote XML fiscal' },
   'contador-extrato': { title: 'Download extrato', breadcrumb: 'Dashboard / Contador / Download extrato' },
   'contador-sped': { title: 'SPED Fiscal', breadcrumb: 'Dashboard / Contador / SPED Fiscal' },
+  'contador-pacote': { title: 'Pacote completo para o contador', breadcrumb: 'Dashboard / Contador / Pacote completo' },
   backup: { title: 'Gerenciar Backup', breadcrumb: 'Dashboard / Gerenciar Backup' },
   impressoras: { title: 'Impressoras adicionadas', breadcrumb: 'Dashboard / Impressoras adicionadas' },
   configuracoes: { title: 'Configurações', breadcrumb: 'Dashboard / Configurações' },
+  'implantacao-guiada': { title: 'Implantação guiada', breadcrumb: 'Dashboard / Implantação guiada' },
   manual: { title: 'Manual', breadcrumb: 'Dashboard / Manual' }
 };
 
@@ -239,7 +241,7 @@ function bindGlobalEvents() {
   });
 }
 
-const CONTADOR_PAGES = ['contador-nfe', 'contador-compras', 'contador-xml', 'contador-extrato', 'contador-sped'];
+const CONTADOR_PAGES = ['contador-nfe', 'contador-compras', 'contador-xml', 'contador-extrato', 'contador-sped', 'contador-pacote'];
 const RH_PAGES = ['rh-funcionarios', 'rh-pontos', 'rh-grades'];
 const GERENCIA_PAGES = [
   'gerencia-aprovacao-vendas',
@@ -255,7 +257,7 @@ function userPermissoes() {
   let allowed;
   if (Array.isArray(list) && list.length) allowed = [...list];
   else if (currentUser?.cargo === 'Administrador') {
-    allowed = ['dashboard', 'vendas', 'caixa', 'financeiro', 'clientes', 'produtos', 'categorias', 'estoque', 'compras', 'ecommerce', 'ordens-servico', 'usuarios', 'fornecedores', 'historico-vendas', 'relatorio', ...CONTADOR_PAGES, ...RH_PAGES, ...GERENCIA_PAGES, ...OMIE_PAGES, 'backup', 'impressoras', 'configuracoes', 'manual'];
+    allowed = ['dashboard', 'vendas', 'caixa', 'financeiro', 'clientes', 'produtos', 'categorias', 'estoque', 'compras', 'ecommerce', 'ordens-servico', 'usuarios', 'fornecedores', 'historico-vendas', 'relatorio', ...CONTADOR_PAGES, ...RH_PAGES, ...GERENCIA_PAGES, ...OMIE_PAGES, 'backup', 'impressoras', 'configuracoes', 'implantacao-guiada', 'manual'];
   } else {
     allowed = ['dashboard', 'manual'];
   }
@@ -374,7 +376,7 @@ async function refreshNotificacoes(fillPanel) {
     } else badge.classList.add('hidden');
     if (fillPanel) {
       document.getElementById('notif-panel').innerHTML = n.itens.length
-        ? n.itens.map(i => `<div class="notif-item">${i.texto}</div>`).join('')
+        ? n.itens.map(i => `<div class="notif-item">${escapeHtml(i.texto)}</div>`).join('')
         : '<div class="notif-item">Nenhuma notificação</div>';
     }
   } catch {}
@@ -438,9 +440,11 @@ async function renderPage() {
     'contador-xml': renderContadorXml,
     'contador-extrato': renderContadorExtrato,
     'contador-sped': renderContadorSped,
+    'contador-pacote': renderContadorPacote,
     backup: renderBackup,
     impressoras: renderImpressoras,
     configuracoes: renderConfiguracoes,
+    'implantacao-guiada': renderImplantacaoGuiada,
     manual: renderManual
   };
   const renderer = renderers[currentPage];
@@ -479,6 +483,7 @@ async function renderDashboard() {
       ${canAccess('clientes') ? `<button type="button" class="btn btn-outline" onclick="navigate('clientes').then(() => showClienteForm())"><i class="fas fa-user-plus"></i> Cadastrar cliente</button>` : ''}
       ${canAccess('ordens-servico') ? `<button type="button" class="btn btn-outline" onclick="navigate('ordens-servico').then(() => showOSForm())"><i class="fas fa-tools"></i> Nova OS</button>` : ''}
       ${canAccess('financeiro') ? `<button type="button" class="btn btn-outline" onclick="pageState.financeiro=pageState.financeiro||{page:1,limit:15,search:''}; pageState.financeiro.tab='receber'; navigate('financeiro')"><i class="fas fa-hand-holding-usd"></i> Contas a receber</button>` : ''}
+      ${canAccess('implantacao-guiada') ? `<button type="button" class="btn btn-outline" onclick="navigate('implantacao-guiada')"><i class="fas fa-route"></i> Implantação guiada</button>` : ''}
     </div>
     <div class="stats-row">
       <div class="stat-card blue"><h4>Vendas hoje</h4><div class="stat-value">${formatCurrency(d.vendasHoje)}</div></div>
@@ -768,6 +773,9 @@ async function showOSForm(id) {
           <div class="form-group"><label>Nome *</label><input id="os-cli-nome" placeholder="Nome do cliente"></div>
           <div class="form-group"><label>Telefone / WhatsApp</label><input id="os-cli-tel" placeholder="(00) 00000-0000"></div>
         </div>
+        <div class="form-group">
+          <label class="check-label"><input type="checkbox" id="os-cli-whatsapp-opt-in"> Cliente autorizou receber avisos pelo WhatsApp</label>
+        </div>
         <div class="form-row">
           <div class="form-group"><label>CPF/CNPJ</label><input id="os-cli-doc"></div>
           <div class="form-group os-cli-salvar-wrap"><button type="button" class="btn btn-outline" id="os-cli-salvar">Salvar cliente</button></div>
@@ -819,13 +827,25 @@ async function showOSForm(id) {
       <h4 class="os-sec">Historico do aparelho / cliente</h4>
       <div id="os-hist-wrap">${osHistHtml(data.historico)}</div>
     ` : '<p class="muted">Salve a OS para lancar pecas (baixa estoque) e servicos.</p>'}`,
-    `${data.cliente_telefone && data.status === 'Pronta para entrega' ? `<button class="btn btn-outline" id="os-wa"><i class="fab fa-whatsapp"></i> Notificar</button>` : ''}
+    `${data.cliente_telefone && data.status === 'Pronta para entrega' ? `<button class="btn btn-outline" id="os-wa"><i class="fab fa-whatsapp"></i> Abrir WhatsApp</button>` : ''}
+     ${data.status === 'Pronta para entrega' && ['Falhou', 'Ignorada'].includes(data.whatsapp_notificacao?.status) ? `<button class="btn btn-outline" id="os-wa-retry"><i class="fas fa-redo"></i> Reenviar aviso automático</button>` : ''}
      <button class="btn btn-outline modal-close-btn">Cancelar</button>
      <button class="btn btn-primary" id="os-save">Salvar</button>`);
 
   document.querySelector('.modal-close-btn').onclick = closeModal;
   document.getElementById('os-wa')?.addEventListener('click', () => {
     abrirWhatsappCliente(data.cliente_telefone, data.mensagem_whatsapp);
+  });
+  document.getElementById('os-wa-retry')?.addEventListener('click', async () => {
+    try {
+      const result = await API.ordensServico.notificarWhatsapp(id);
+      const notificacao = result.whatsapp_notificacao || {};
+      if (notificacao.status === 'Enviada') showToast('Aviso enviado pelo WhatsApp', 'success');
+      else showToast(notificacao.erro || 'Não foi possível enviar o aviso', 'error');
+      closeModal();
+      await renderOrdensServico();
+      await showOSForm(id);
+    } catch (err) { showToast(err.message, 'error'); }
   });
   const tipoEl = document.getElementById('os-tipo-aparelho');
   const aplicarCamposAparelho = () => {
@@ -847,7 +867,8 @@ async function showOSForm(id) {
       const r = await API.clientes.create({
         nome,
         telefone: String(document.getElementById('os-cli-tel')?.value || '').trim(),
-        cpf_cnpj: String(document.getElementById('os-cli-doc')?.value || '').trim()
+        cpf_cnpj: String(document.getElementById('os-cli-doc')?.value || '').trim(),
+        whatsapp_opt_in: document.getElementById('os-cli-whatsapp-opt-in')?.checked ? 1 : 0
       });
       const sel = document.getElementById('os-cliente-id');
       const opt = document.createElement('option');
@@ -859,6 +880,7 @@ async function showOSForm(id) {
       document.getElementById('os-cli-nome').value = '';
       document.getElementById('os-cli-tel').value = '';
       document.getElementById('os-cli-doc').value = '';
+      document.getElementById('os-cli-whatsapp-opt-in').checked = false;
       showToast('Cliente cadastrado', 'success');
     } catch (err) { showToast(err.message, 'error'); }
   });
@@ -870,15 +892,31 @@ async function showOSForm(id) {
     if (body.tipo_aparelho !== 'Veiculo') { body.placa = ''; body.km = null; }
     if (body.tipo_aparelho === 'Veiculo') { body.imei = ''; body.serial = ''; body.senha = ''; }
     try {
-      if (id) await API.ordensServico.update(id, body);
+      let saved;
+      let mudouParaPronta = false;
+      if (id) {
+        mudouParaPronta = data.status !== 'Pronta para entrega' && body.status === 'Pronta para entrega';
+        saved = await API.ordensServico.update(id, body);
+      }
       else {
-        const created = await API.ordensServico.create(body);
+        saved = await API.ordensServico.create(body);
+        mudouParaPronta = body.status === 'Pronta para entrega';
+      }
+      if (mudouParaPronta && saved.whatsapp_notificacao?.status === 'Enviada') {
+        showToast('OS salva e aviso enviado pelo WhatsApp', 'success');
+      } else if (mudouParaPronta && saved.whatsapp_notificacao?.status === 'Falhou') {
+        showToast(`OS salva, mas o WhatsApp falhou: ${saved.whatsapp_notificacao.erro}`, 'error');
+      } else if (mudouParaPronta && saved.whatsapp_notificacao?.status === 'Ignorada') {
+        showToast(`OS salva; aviso não enviado: ${saved.whatsapp_notificacao.erro}`, 'error');
+      } else {
         showToast('Ordem salva!', 'success');
+      }
+      if (!id) {
         closeModal();
         await renderOrdensServico();
-        return showOSForm(created.id);
+        return showOSForm(saved.id);
       }
-      closeModal(); showToast('Ordem salva!', 'success'); renderOrdensServico();
+      closeModal(); renderOrdensServico();
     } catch (err) { showToast(err.message, 'error'); }
   };
 
@@ -1006,6 +1044,9 @@ async function showClienteForm(id) {
             <button type="button" class="btn-icon-square" id="cliente-whatsapp" title="Abrir WhatsApp"><i class="fab fa-whatsapp"></i></button>
           </div>
         </div>
+      </div>
+      <div class="form-group">
+        <label class="check-label"><input type="checkbox" name="whatsapp_opt_in" value="1" ${data.whatsapp_opt_in ? 'checked' : ''}> Cliente autorizou receber avisos pelo WhatsApp</label>
       </div>
       <div class="form-group"><label>Email</label><input name="email" type="email" value="${escapeHtml(data.email || '')}"></div>
       <div class="form-group"><label>Endereço</label><input name="endereco" value="${escapeHtml(data.endereco || '')}"></div>
@@ -6788,6 +6829,24 @@ async function renderConfiguracoes() {
           <label class="check-label"><input type="checkbox" id="cfg-nfce-sim" ${cfg.nfce_simulacao === '1' ? 'checked' : ''}> Modo simulacao (nao transmite a SEFAZ; use para treinar o fluxo)</label>
         </div>
       </div>
+      <div class="card">
+        <h3>WhatsApp Business (Cloud API)</h3>
+        <p class="muted">Ao mudar uma OS para Pronta para entrega, o sistema envia um modelo aprovado pela Meta somente aos clientes que autorizaram mensagens. Crie um modelo com 3 variáveis no corpo, nesta ordem: nome do cliente, número/aparelho da OS e valor.</p>
+        <div class="form-group">
+          <label class="check-label"><input type="checkbox" id="cfg-whatsapp" ${cfg.whatsapp_habilitado === '1' ? 'checked' : ''}> Enviar automaticamente aviso de OS pronta</label>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Phone Number ID</label><input name="whatsapp_phone_number_id" value="${escapeHtml(cfg.whatsapp_phone_number_id || '')}" placeholder="ID do número no WhatsApp Manager"></div>
+          <div class="form-group"><label>Nome do modelo aprovado</label><input name="whatsapp_template_name" value="${escapeHtml(cfg.whatsapp_template_name || 'os_pronta')}" placeholder="os_pronta"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Idioma do modelo</label><input name="whatsapp_template_language" value="${escapeHtml(cfg.whatsapp_template_language || 'pt_BR')}" placeholder="pt_BR"></div>
+          <div class="form-group"><label>Token de acesso permanente</label>
+            <input name="whatsapp_access_token" type="password" placeholder="${cfg.whatsapp_access_token === '1' ? 'Token já salvo (deixe em branco para manter)' : 'Token da Meta'}" autocomplete="new-password">
+          </div>
+        </div>
+        <p class="muted">${cfg.whatsapp_configurada === '1' ? 'Credenciais e modelo informados.' : 'Preencha as credenciais da Meta e salve para habilitar o envio. O token não é exibido após salvar.'}</p>
+      </div>
       <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Salvar configurações</button>
     </form>
     <div class="zona-critica">
@@ -6838,9 +6897,11 @@ async function renderConfiguracoes() {
     body.nfce_habilitada = document.getElementById('cfg-nfce').checked ? '1' : '0';
     body.nfce_emitir_automatico = document.getElementById('cfg-nfce-auto').checked ? '1' : '0';
     body.nfce_simulacao = document.getElementById('cfg-nfce-sim').checked ? '1' : '0';
+    body.whatsapp_habilitado = document.getElementById('cfg-whatsapp').checked ? '1' : '0';
     if (!body.nfce_csc_token) delete body.nfce_csc_token;
     if (!body.nfce_certificado_senha) delete body.nfce_certificado_senha;
     if (!body.nfce_certificado_pfx) delete body.nfce_certificado_pfx;
+    if (!body.whatsapp_access_token) delete body.whatsapp_access_token;
     try {
       const saved = await API.config.save(body);
       erpConfig = { ...erpConfig, ...saved };
@@ -6942,14 +7003,30 @@ function bindContadorFiltros(pageKey, extraRead) {
   };
 }
 
-function baixarContadorUrl(url) {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = '';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  showToast('Download iniciado', 'success');
+async function baixarContadorUrl(url) {
+  try {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    if (!response.ok) {
+      const text = await response.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch {}
+      throw new Error(data.error || 'Falha ao baixar o arquivo do contador');
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const filename = disposition.match(/filename="([^"]+)"/i)?.[1] || 'relatorio-contador';
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    showToast('Download iniciado', 'success');
+  } catch (err) {
+    showToast(err.message || 'Falha ao baixar o arquivo do contador', 'error');
+  }
 }
 
 function contadorKpis(items) {
@@ -7222,6 +7299,87 @@ async function renderContadorSped() {
     renderContadorSped();
   };
   document.getElementById('cnt-sped').onclick = () => baixarContadorUrl(API.contador.spedTxtUrl({ mes: st.mes }));
+}
+
+function renderContadorPacote() {
+  const st = pageState['contador-pacote'] || (pageState['contador-pacote'] = {});
+  if (!st.de || !st.ate) {
+    const range = relatorioDefaultRange('mes');
+    st.de = range.de;
+    st.ate = range.ate;
+  }
+  document.getElementById('content').innerHTML = `
+    ${pageHeader('Pacote completo para o contador', 'Dashboard / Contador / Pacote completo')}
+    <div class="contador-panel">
+      <p>Gera em um único ZIP os XMLs fiscais disponíveis, NFC-e emitidas, compras, extrato CSV/TXT e SPED fiscal simplificado do período.</p>
+      <div class="form-row">
+        <div class="form-group"><label>De</label><input type="date" id="cnt-pacote-de" value="${escapeHtml(st.de)}"></div>
+        <div class="form-group"><label>Até</label><input type="date" id="cnt-pacote-ate" value="${escapeHtml(st.ate)}"></div>
+      </div>
+      <p class="muted">O SPED incluído é simplificado e deve ser conferido pelo contador antes de qualquer transmissão. Períodos de até 24 meses.</p>
+      <button class="btn btn-primary" id="cnt-pacote-download"><i class="fas fa-file-archive"></i> Baixar pacote completo</button>
+    </div>`;
+  document.getElementById('cnt-pacote-download').onclick = () => {
+    st.de = document.getElementById('cnt-pacote-de').value;
+    st.ate = document.getElementById('cnt-pacote-ate').value;
+    if (!st.de || !st.ate || st.de > st.ate) {
+      showToast('Informe um período válido', 'error');
+      return;
+    }
+    baixarContadorUrl(API.contador.pacoteUrl({ de: st.de, ate: st.ate }));
+  };
+}
+
+function renderImplantacaoGuiada() {
+  const etapas = [
+    { id: 'empresa', titulo: 'Cadastrar dados da empresa', descricao: 'Informe nome, contatos, CNPJ e dados fiscais em Configurações.', pagina: 'configuracoes', botao: 'Abrir configurações' },
+    { id: 'produtos', titulo: 'Importar produtos da planilha', descricao: 'Use Produtos → Importar para enviar Excel, CSV ou outro formato suportado.', pagina: 'produtos', botao: 'Abrir produtos' },
+    { id: 'clientes', titulo: 'Cadastrar clientes e autorizações', descricao: 'Registre telefone e marque a autorização de WhatsApp apenas quando concedida pelo cliente.', pagina: 'clientes', botao: 'Abrir clientes' },
+    { id: 'whatsapp', titulo: 'Conectar WhatsApp Business', descricao: 'Configure Phone Number ID, token e modelo aprovado pela Meta em Configurações.', pagina: 'configuracoes', botao: 'Configurar WhatsApp' },
+    { id: 'os', titulo: 'Ativar fluxo de ordens de serviço', descricao: 'Cadastre uma OS; ao marcá-la pronta, o ERP tenta enviar o aviso automático quando houver autorização.', pagina: 'ordens-servico', botao: 'Abrir ordens de serviço' },
+    { id: 'contador', titulo: 'Preparar entrega ao contador', descricao: 'Escolha o período e baixe o ZIP consolidado com relatórios e documentos disponíveis.', pagina: 'contador-pacote', botao: 'Abrir pacote do contador' },
+    { id: 'backup', titulo: 'Criar o primeiro backup', descricao: 'Gere uma cópia antes de iniciar a operação com dados reais.', pagina: 'backup', botao: 'Abrir backup' }
+  ];
+  const key = `erp-isac-implantacao-${currentUser?.id || 'usuario'}`;
+  let concluidas = [];
+  try {
+    const salvas = JSON.parse(localStorage.getItem(key) || '[]');
+    if (Array.isArray(salvas)) concluidas = salvas.filter(id => etapas.some(e => e.id === id));
+  } catch { concluidas = []; }
+  const percentual = Math.round(concluidas.length / etapas.length * 100);
+  document.getElementById('content').innerHTML = `
+    ${pageHeader('Implantação guiada', 'Dashboard / Implantação guiada')}
+    <div class="card">
+      <h3>Configure o ERP passo a passo</h3>
+      <p class="muted">Abra cada módulo, conclua a configuração e marque a etapa. O progresso fica salvo neste navegador.</p>
+      <div class="stat-value">${concluidas.length} de ${etapas.length} etapas · ${percentual}%</div>
+      <div class="setup-progress"><div style="width:${percentual}%"></div></div>
+    </div>
+    ${etapas.map((etapa, index) => `
+      <div class="card">
+        <div class="card-head">
+          <h3>${index + 1}. ${escapeHtml(etapa.titulo)}</h3>
+          <span class="status-badge ${concluidas.includes(etapa.id) ? 'compra-recebido' : 'compra-aguardando'}">${concluidas.includes(etapa.id) ? 'Concluída' : 'Pendente'}</span>
+        </div>
+        <p>${escapeHtml(etapa.descricao)}</p>
+        <div class="contador-actions">
+          <button class="btn btn-outline" data-setup-open="${etapa.id}">${escapeHtml(etapa.botao)}</button>
+          <button class="btn ${concluidas.includes(etapa.id) ? 'btn-success' : 'btn-primary'}" data-setup-done="${etapa.id}">
+            ${concluidas.includes(etapa.id) ? 'Desmarcar etapa' : 'Marcar concluída'}
+          </button>
+        </div>
+      </div>`).join('')}`;
+  document.querySelectorAll('[data-setup-open]').forEach(button => {
+    button.onclick = () => navigate(etapas.find(e => e.id === button.dataset.setupOpen).pagina);
+  });
+  document.querySelectorAll('[data-setup-done]').forEach(button => {
+    button.onclick = () => {
+      const id = button.dataset.setupDone;
+      concluidas = concluidas.includes(id) ? concluidas.filter(item => item !== id) : [...concluidas, id];
+      localStorage.setItem(key, JSON.stringify(concluidas));
+      renderImplantacaoGuiada();
+    };
+  });
 }
 
 const IMPRESSORA_PADRAO = { largura: '80mm', escala: 100, barras: 1, modo: 'Termica' };

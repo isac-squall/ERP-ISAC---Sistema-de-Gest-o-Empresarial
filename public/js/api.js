@@ -246,6 +246,7 @@ const API = {
     create: (d) => API.request('/ordens-servico', { method: 'POST', body: d }),
     update: (id, d) => API.request(`/ordens-servico/${id}`, { method: 'PUT', body: d }),
     delete: (id) => API.request(`/ordens-servico/${id}`, { method: 'DELETE' }),
+    notificarWhatsapp: (id) => API.request(`/ordens-servico/${id}/notificar-whatsapp`, { method: 'POST', body: {} }),
     addItem: (id, d) => API.request(`/ordens-servico/${id}/itens`, { method: 'POST', body: d }),
     removeItem: (id, itemId) => API.request(`/ordens-servico/${id}/itens/${itemId}`, { method: 'DELETE' })
   },
@@ -318,7 +319,8 @@ const API = {
     extratoTxtUrl: (p) => `/api/contador/extrato.txt?${new URLSearchParams(p || {})}`,
     extratoCsvUrl: (p) => `/api/contador/extrato.csv?${new URLSearchParams(p || {})}`,
     sped: (p) => API.request(`/contador/sped?${new URLSearchParams(p || {})}`),
-    spedTxtUrl: (p) => `/api/contador/sped.txt?${new URLSearchParams(p || {})}`
+    spedTxtUrl: (p) => `/api/contador/sped.txt?${new URLSearchParams(p || {})}`,
+    pacoteUrl: (p) => `/api/contador/pacote.zip?${new URLSearchParams(p || {})}`
   },
 
   impressoras: {

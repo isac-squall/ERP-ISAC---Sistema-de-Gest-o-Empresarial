@@ -89,6 +89,21 @@ const tx = db.transaction(() => {
   assert.ok(nomesNfce.every(n => n.startsWith('NFCe/')), nomesNfce.join(','));
   assert.strictEqual(nomesNfce.length, 1);
 
+  const pacote = contador.pacoteContador({ de: DE, ate: ATE });
+  const nomesPacote = nomesZip(pacote.buf);
+  assert.ok(/^pacote-contador-20990201-20990228\.zip$/.test(pacote.nome), pacote.nome);
+  assert.ok(nomesPacote.includes('LEIA-ME.txt'));
+  assert.ok(nomesPacote.some(n => n.startsWith('XML/NFCe/') && n.endsWith('.xml')));
+  assert.ok(nomesPacote.includes('Relatorios/compras-20990201-20990228.csv'));
+  assert.ok(nomesPacote.includes('Relatorios/extrato-20990201-20990228.csv'));
+  assert.ok(nomesPacote.includes('SPED/SPED-Fiscal-simplificado-209902.txt'));
+  const pacoteSemXml = contador.pacoteContador({ de: '2098-01-01', ate: '2098-01-31' });
+  assert.ok(nomesZip(pacoteSemXml.buf).includes('LEIA-ME.txt'), 'pacote também é gerado sem XML no período');
+  assert.throws(
+    () => contador.pacoteContador({ de: '2098-01-01', ate: '2100-02-01' }),
+    /máximo 24 meses/
+  );
+
   try {
     contador.zipXmlFiscal({ de: '2098-01-01', ate: '2098-01-31' });
     assert.fail('periodo vazio deveria 404');

@@ -21,7 +21,8 @@
     "test:fiscal": "node fiscal/test.js",
     "test:producao": "node producao/test.js",
     "test:pix": "node pix/test.js",
-    "test:contador": "node contador/test.js"
+    "test:contador": "node contador/test.js",
+    "test:whatsapp": "node whatsapp/test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",

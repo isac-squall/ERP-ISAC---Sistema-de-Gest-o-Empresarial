@@ -32,6 +32,7 @@ db.exec(`
     nome TEXT NOT NULL,
     cpf_cnpj TEXT,
     telefone TEXT,
+    whatsapp_opt_in INTEGER DEFAULT 0,
     email TEXT,
     endereco TEXT,
     cidade TEXT,
@@ -107,6 +108,16 @@ db.exec(`
     observacoes TEXT,
     criado_em TEXT DEFAULT (datetime('now','localtime')),
     FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS os_whatsapp_notificacoes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    os_id INTEGER NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'Pendente',
+    erro TEXT,
+    provider_message_id TEXT,
+    atualizado_em TEXT DEFAULT (datetime('now','localtime')),
+    FOREIGN KEY (os_id) REFERENCES ordens_servico(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS caixa (
@@ -611,6 +622,7 @@ ensureColumn('contratos', 'anexo', 'TEXT');
 ensureColumn('contratos', 'anexo_nome', 'TEXT');
 
 ensureColumn('ordens_servico', 'placa', 'TEXT');
+ensureColumn('clientes', 'whatsapp_opt_in', 'INTEGER DEFAULT 0');
 ensureColumn('ordens_servico', 'km', 'INTEGER');
 ensureColumn('ordens_servico', 'modelo', 'TEXT');
 ensureColumn('ordens_servico', 'tipo_aparelho', "TEXT DEFAULT 'Outro'");
@@ -813,7 +825,7 @@ db.exec(`
 `);
 
 const PAGINAS_CONTADOR = [
-  'contador-nfe', 'contador-compras', 'contador-xml', 'contador-extrato', 'contador-sped'
+  'contador-nfe', 'contador-compras', 'contador-xml', 'contador-extrato', 'contador-sped', 'contador-pacote'
 ];
 const PAGINAS_RH = ['rh-funcionarios', 'rh-pontos', 'rh-grades'];
 const PAGINAS_GERENCIA = [
@@ -829,7 +841,7 @@ const PAGINAS_TODAS = [
   'compras', 'ecommerce',
   'ordens-servico', 'usuarios', 'fornecedores', 'historico-vendas',
   'relatorio', ...PAGINAS_CONTADOR, ...PAGINAS_RH, ...PAGINAS_GERENCIA, ...PAGINAS_OMIE,
-  'backup', 'impressoras', 'configuracoes', 'manual'
+  'backup', 'impressoras', 'configuracoes', 'implantacao-guiada', 'manual'
 ];
 const PERFIS_PADRAO = [
   {
@@ -926,6 +938,11 @@ if (adminPerfil) {
       if (i >= 0) perms.splice(i, 0, k);
       else perms.push(k);
     }
+  }
+  if (!perms.includes('implantacao-guiada')) {
+    const i = perms.indexOf('configuracoes');
+    if (i >= 0) perms.splice(i + 1, 0, 'implantacao-guiada');
+    else perms.push('implantacao-guiada');
   }
   db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify(perms), adminPerfil.id);
 }
@@ -1066,6 +1083,11 @@ const defaults = {
   empresa_nome: '',
   empresa_telefone: '',
   empresa_whatsapp: '',
+  whatsapp_habilitado: '0',
+  whatsapp_phone_number_id: '',
+  whatsapp_access_token: '',
+  whatsapp_template_name: 'os_pronta',
+  whatsapp_template_language: 'pt_BR',
   empresa_email: '',
   empresa_instagram: '',
   empresa_cidade: '',

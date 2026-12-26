@@ -4,7 +4,7 @@ const { montarChave, montarXml, qrcodeUrl, dhIso, onlyDigits } = require('./xml'
 const { endpoints } = require('./uf');
 const sefaz = require('./sefaz');
 
-const SECRET_KEYS = ['nfce_certificado_pfx', 'nfce_certificado_senha', 'nfce_csc_token'];
+const SECRET_KEYS = ['nfce_certificado_pfx', 'nfce_certificado_senha', 'nfce_csc_token', 'whatsapp_access_token'];
 
 function loadConfig() {
   return Object.fromEntries(db.prepare('SELECT chave, valor FROM config').all().map(r => [r.chave, r.valor]));
@@ -15,6 +15,9 @@ function sanitizar(cfg) {
   out.nfce_certificado_pfx = cfg.nfce_certificado_pfx ? '1' : '';
   out.nfce_certificado_senha = cfg.nfce_certificado_senha ? '1' : '';
   out.nfce_csc_token = cfg.nfce_csc_token ? '1' : '';
+  out.whatsapp_access_token = cfg.whatsapp_access_token ? '1' : '';
+  out.whatsapp_configurada = cfg.whatsapp_phone_number_id && cfg.whatsapp_access_token
+    && cfg.whatsapp_template_name && cfg.whatsapp_template_language ? '1' : '0';
   out.nfce_pronta = pronta(cfg).ok ? '1' : '0';
   out.nfce_pronta_erros = pronta(cfg).erros.join('; ');
   return out;

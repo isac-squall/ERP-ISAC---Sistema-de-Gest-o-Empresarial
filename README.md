@@ -4,7 +4,7 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 
 ## Modulos
 
-- **Dashboard** — Atalhos (venda, cliente, OS, receber), vendas do dia/mes, saldo liquido, contas atrasadas com WhatsApp, OS prontas para notificar e grafico Semana/Mes/Ano
+- **Dashboard** — Atalhos (venda, cliente, OS, receber), vendas do dia/mes, saldo liquido, contas atrasadas com WhatsApp, OS prontas para notificar automaticamente quando o WhatsApp Business estiver configurado, e grafico Semana/Mes/Ano
 - **Realizar vendas** — PDV com carrinho, abas, lupa (Produto / Categoria / Ordem de servico), F7, NFC-e e cupom
 - **Gerenciar caixa** — Abertura, entrada (suprimento), saida (sangria), fechamento e historico
 - **Financeiro** — Contas a pagar e receber, vencidos, saldo previsto, previsao 7/15/30 dias, contas bancarias, extrato CSV, conciliacao e fluxo de caixa 30 dias
@@ -26,10 +26,11 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 - **Fornecedores** — Cadastro vinculado a produtos e contas a pagar
 - **Historico de vendas** — Consulta, cupom/DANFE, XML da NFC-e e cancelamento
 - **Relatorio geral** — Receita, lucro, ticket medio, rankings e graficos por periodo
-- **Contador** — Submenu: Listar NFC-e emitidas, Relatorio de Compras, Pacote XML fiscal, Download extrato e SPED Fiscal
+- **Contador** — Submenu: Listar NFC-e emitidas, Relatorio de Compras, Pacote XML fiscal, Download extrato, SPED Fiscal e pacote completo em um clique
 - **Gerenciar Backup** — Criar, listar, baixar, restaurar e excluir copias do banco; verificar atualizacao
 - **Impressoras** — Cadastro com conexao (Wi-Fi, Bluetooth, USB), modo (termica/jato de tinta) e largura (58mm, 80mm, A4)
-- **Configuracoes** — Cadastro da empresa (logo, nome, contatos, CNPJ), cupom, taxas, chave PIX, NFC-e e Zona critica
+- **Configuracoes** — Cadastro da empresa (logo, nome, contatos, CNPJ), cupom, taxas, chave PIX, NFC-e, WhatsApp Business e Zona critica
+- **Implantacao guiada** — Checklist de configuracao inicial, importacao de produtos, consentimento WhatsApp, OS, pacote do contador e backup
 - **Manual** — Ajuda por modulo e assistente de duvidas no canto da tela
 
 ## Novidades
@@ -59,6 +60,8 @@ Sistema ERP completo para loja e assistencia tecnica: PDV, caixa, estoque, finan
 - CRM: kanban de oportunidades (Lead a Perdido); probabilidade por etapa editavel (Lead 10%, Qualificacao 30%, Proposta 50%, Negociacao 80%); filtros por periodo, vendedor e tags; timeline de ligacoes/reunioes/e-mails no card; WhatsApp e e-mail com historico; orcamento do PDV avanca o funil (criar=Proposta, aprovar=Negociacao, converter=Ganho). Acesso: Administrador, Gerente e Vendedor. Teste: `npm run test:crm`.
 - Contratos: cadastro recorrente; Faturar (manual ou automatico 5 dias antes) gera Receita Pendente no Financeiro com vencimento no dia do contrato e avanca a proxima data. Adimplencia na lista; reajuste anual IGP-M/IPCA/Manual; alerta de vigencia (30 dias); anexo PDF/imagem. Contrato Ativo nao exclui (encerra antes). Teste: `npm run test:contratos`.
 - Ordens de servico: tipo de aparelho (Veiculo, Celular, Notebook, Tablet, TV, Console, Outro); veiculo usa placa/km; celular/tablet usam IMEI, serial e senha; cadastro rapido de cliente no form da OS; pecas baixam estoque; card de lucro; PDV puxa os itens ate a NFC-e. Teste: `npm run test:os`.
+- WhatsApp Business: em Configuracoes, informe o Phone Number ID, token de acesso e nome/idioma de um modelo aprovado pela Meta com tres variaveis no corpo (cliente, OS/aparelho e valor). Habilite o envio automatico; a OS dispara quando muda para Pronta para entrega. O cadastro do cliente precisa registrar autorizacao para receber mensagens. Falhas aparecem nos alertas e podem ser reenviadas pela OS. O token fica mascarado na interface. Teste: `npm run test:whatsapp`.
+- Pacote completo do contador: em Contador / Pacote completo (1 clique), escolha o periodo e baixe um ZIP com XMLs fiscais disponiveis, NFC-e emitidas, compras CSV, extrato CSV/TXT e SPED simplificado por mes (ate 24 meses). O SPED simplificado deve ser revisado pelo contador antes de transmitir.
 - Bancos: contas (Corrente/Poupanca/Caixa/Digital), importacao de extrato CSV, conciliacao por valor+data e fluxo de caixa 30 dias. Abas no Financeiro. Teste: `npm run test:bancos`.
 - NF-e e NFS-e: rascunho, autorizacao simulada (chave/protocolo/XML locais) e cancelamento. Sem transmissao a SEFAZ ou prefeitura nesta entrega. Teste: `npm run test:fiscal`.
 - Producao: OP usa a composicao (BOM) do produto/kit; concluir baixa insumos e entra o acabado. Curva ABC pelo faturamento do mes (A ate 80%, B ate 95%, C o restante). Teste: `npm run test:producao`.

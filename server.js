@@ -23,6 +23,7 @@ const backupMod = require('./backup');
 const contador = require('./contador');
 const dre = require('./dre');
 const pixMod = require('./pix');
+const whatsappMod = require('./whatsapp');
 const { hashSenha, verificarSenha, precisaAtualizar } = require('./senha');
 
 db.function('produto_busca_corresponde', (valor, termo) =>
@@ -219,6 +220,7 @@ function permissoesDaRota(req) {
   if (p.startsWith('/api/backups')) return ['backup'];
   if (p.startsWith('/api/contador/xml-fiscal.zip') || p.startsWith('/api/contador/xml-fiscal')) return ['contador-xml', 'contador-nfe'];
   if (p.startsWith('/api/contador/nfe/xml.zip')) return ['contador-xml', 'contador-nfe'];
+  if (p.startsWith('/api/contador/pacote')) return ['contador-xml', 'contador-nfe', 'contador-compras', 'contador-extrato', 'contador-sped'];
   if (p.startsWith('/api/contador/nfe')) return ['contador-nfe'];
   if (p.startsWith('/api/contador/compras')) return ['contador-compras'];
   if (p.startsWith('/api/contador/extrato')) return ['contador-extrato'];
@@ -290,12 +292,12 @@ function permissoesDoCargo(cargo) {
       'compras', 'ecommerce',
       'ordens-servico', 'usuarios', 'fornecedores', 'historico-vendas',
       'relatorio', 'contador-nfe', 'contador-compras', 'contador-xml',
-      'contador-extrato', 'contador-sped',
+      'contador-extrato', 'contador-sped', 'contador-pacote',
       'rh-funcionarios', 'rh-pontos', 'rh-grades',
       'gerencia-aprovacao-vendas', 'gerencia-compras', 'gerencia-fechamento-caixas',
       'gerencia-inventario', 'gerencia-consulta-estoque',
       'crm', 'contratos', 'nfe', 'nfse', 'producao',
-      'backup', 'impressoras', 'configuracoes', 'manual'
+      'backup', 'impressoras', 'configuracoes', 'implantacao-guiada', 'manual'
     ];
   }
   return ['dashboard', 'manual'];
@@ -540,9 +542,16 @@ app.get('/api/notificacoes', (req, res) => {
   `).all();
   const osProntas = db.prepare("SELECT id, equipamento FROM ordens_servico WHERE status='Pronta para entrega' LIMIT 10").all();
   const atrasadas = db.prepare(`SELECT id, descricao, valor FROM financeiro WHERE status='Pendente' AND date(data_vencimento) < date('now','localtime') LIMIT 10`).all();
+  const falhasWhatsapp = db.prepare(`
+    SELECT n.os_id, n.erro FROM os_whatsapp_notificacoes n
+    JOIN ordens_servico os ON os.id = n.os_id
+    WHERE n.status = 'Falhou' AND os.status = 'Pronta para entrega'
+    ORDER BY n.atualizado_em DESC LIMIT 10
+  `).all();
   const itens = [
     ...estoque.map(p => ({ tipo: 'estoque', texto: `${p.nome} com estoque baixo (${p.estoque})` })),
     ...osProntas.map(o => ({ tipo: 'os', texto: `OS #${o.id} pronta para entrega` })),
+    ...falhasWhatsapp.map(n => ({ tipo: 'whatsapp', texto: `Falha no WhatsApp da OS #${n.os_id}: ${n.erro || 'verifique a configuração'}` })),
     ...atrasadas.map(f => ({ tipo: 'financeiro', texto: `Conta atrasada: ${f.descricao || '#' + f.id}` }))
   ];
   res.json({ count: itens.length, itens });
@@ -574,6 +583,12 @@ app.put('/api/config', (req, res) => {
       infoCert = nfce.infoPfx(limpo.nfce_certificado_pfx, limpo.nfce_certificado_senha);
     } catch (err) {
       return res.status(400).json({ error: err.message || 'Certificado A1 invalido' });
+    }
+  }
+  if (limpo.whatsapp_habilitado === '1') {
+    const statusWhatsapp = whatsappMod.validarConfiguracao({ ...nfce.loadConfig(), ...limpo });
+    if (!statusWhatsapp.ok) {
+      return res.status(400).json({ error: `Para habilitar o WhatsApp, corrija: ${statusWhatsapp.erros.join('; ')}` });
     }
   }
 
@@ -911,7 +926,7 @@ app.get('/api/clientes', (req, res) => {
 });
 
 app.get('/api/clientes/all', (req, res) => {
-  res.json(db.prepare('SELECT id, nome, cpf_cnpj, telefone, estado, cidade FROM clientes WHERE ativo = 1 ORDER BY nome').all());
+  res.json(db.prepare('SELECT id, nome, cpf_cnpj, telefone, estado, cidade, whatsapp_opt_in FROM clientes WHERE ativo = 1 ORDER BY nome').all());
 });
 
 app.get('/api/clientes/:id', (req, res) => {
@@ -923,13 +938,22 @@ app.get('/api/clientes/:id', (req, res) => {
 app.post('/api/clientes', (req, res) => {
   const { nome, cpf_cnpj, telefone, email, endereco, cidade, estado } = req.body;
   if (!nome) return res.status(400).json({ error: 'Nome é obrigatório' });
-  const result = db.prepare('INSERT INTO clientes (nome, cpf_cnpj, telefone, email, endereco, cidade, estado) VALUES (?,?,?,?,?,?,?)').run(nome, cpf_cnpj, telefone, email, endereco, cidade, estado);
+  const result = db.prepare(`INSERT INTO clientes
+    (nome, cpf_cnpj, telefone, whatsapp_opt_in, email, endereco, cidade, estado)
+    VALUES (?,?,?,?,?,?,?,?)`).run(
+    nome, cpf_cnpj, telefone, req.body.whatsapp_opt_in === 1 || req.body.whatsapp_opt_in === '1' || req.body.whatsapp_opt_in === true ? 1 : 0,
+    email, endereco, cidade, estado
+  );
   res.json({ id: result.lastInsertRowid, message: 'Cliente criado' });
 });
 
 app.put('/api/clientes/:id', (req, res) => {
   const { nome, cpf_cnpj, telefone, email, endereco, cidade, estado } = req.body;
-  db.prepare('UPDATE clientes SET nome=?, cpf_cnpj=?, telefone=?, email=?, endereco=?, cidade=?, estado=? WHERE id=?').run(nome, cpf_cnpj, telefone, email, endereco, cidade, estado, req.params.id);
+  db.prepare(`UPDATE clientes SET nome=?, cpf_cnpj=?, telefone=?, whatsapp_opt_in=?,
+    email=?, endereco=?, cidade=?, estado=? WHERE id=?`).run(
+    nome, cpf_cnpj, telefone, req.body.whatsapp_opt_in === 1 || req.body.whatsapp_opt_in === '1' || req.body.whatsapp_opt_in === true ? 1 : 0,
+    email, endereco, cidade, estado, req.params.id
+  );
   res.json({ message: 'Cliente atualizado' });
 });
 
@@ -3675,14 +3699,47 @@ function osRecalcularTotais(osId) {
 
 function osRowCompleta(osId) {
   const row = db.prepare(`
-    SELECT os.*, c.nome as cliente_nome, c.telefone as cliente_telefone
+    SELECT os.*, c.nome as cliente_nome, c.telefone as cliente_telefone, c.whatsapp_opt_in
     FROM ordens_servico os LEFT JOIN clientes c ON os.cliente_id = c.id WHERE os.id = ?
   `).get(osId);
   if (!row) return null;
   const itens = osItensDb(osId);
   const enr = osMod.enriquecer(row, itens);
   enr.mensagem_whatsapp = osMod.mensagemWhatsApp(enr);
+  enr.whatsapp_notificacao = db.prepare('SELECT status, erro, provider_message_id, atualizado_em FROM os_whatsapp_notificacoes WHERE os_id=?').get(osId) || null;
   return enr;
+}
+
+async function enviarNotificacaoOsPronta(osId) {
+  const os = osRowCompleta(osId);
+  if (!os) return null;
+  const config = nfce.loadConfig();
+  if (config.whatsapp_habilitado !== '1') {
+    const erro = 'O envio automático pelo WhatsApp está desabilitado.';
+    db.prepare("UPDATE os_whatsapp_notificacoes SET status='Ignorada', erro=?, atualizado_em=datetime('now','localtime') WHERE os_id=?").run(erro, osId);
+    return { status: 'Ignorada', erro };
+  }
+  if (!os.cliente_telefone) {
+    const erro = 'O cliente não tem telefone cadastrado.';
+    db.prepare("UPDATE os_whatsapp_notificacoes SET status='Ignorada', erro=?, atualizado_em=datetime('now','localtime') WHERE os_id=?").run(erro, osId);
+    return { status: 'Ignorada', erro };
+  }
+  if (!os.whatsapp_opt_in) {
+    const erro = 'O cliente ainda não autorizou o recebimento de mensagens pelo WhatsApp.';
+    db.prepare("UPDATE os_whatsapp_notificacoes SET status='Ignorada', erro=?, atualizado_em=datetime('now','localtime') WHERE os_id=?").run(erro, osId);
+    return { status: 'Ignorada', erro };
+  }
+  try {
+    const result = await whatsappMod.enviarOSPronta(os, os.cliente_telefone, config);
+    db.prepare("UPDATE os_whatsapp_notificacoes SET status='Enviada', erro=NULL, provider_message_id=?, atualizado_em=datetime('now','localtime') WHERE os_id=?")
+      .run(result.messageId, osId);
+    return { status: 'Enviada', provider_message_id: result.messageId };
+  } catch (err) {
+    const erro = err.message || 'Falha desconhecida ao enviar pelo WhatsApp';
+    db.prepare("UPDATE os_whatsapp_notificacoes SET status='Falhou', erro=?, provider_message_id=NULL, atualizado_em=datetime('now','localtime') WHERE os_id=?")
+      .run(erro, osId);
+    return { status: 'Falhou', erro };
+  }
 }
 
 function osHistorico(os) {
@@ -3752,7 +3809,7 @@ app.get('/api/ordens-servico', (req, res) => {
   res.json({ data, total, page: +page, limit: +limit, totalPages: Math.ceil(total / limit) || 1 });
 });
 
-app.post('/api/ordens-servico', (req, res) => {
+app.post('/api/ordens-servico', async (req, res) => {
   try {
     const d = osMod.payloadOS(req.body || {});
     const result = db.prepare(`INSERT INTO ordens_servico
@@ -3763,16 +3820,24 @@ app.post('/api/ordens-servico', (req, res) => {
       d.valor_previsto, 0, d.valor_previsto, d.valor_previsto,
       d.data_prevista, d.data_final, d.data_entrega, d.observacoes
     );
-    res.json(osRowCompleta(result.lastInsertRowid));
+    let whatsappNotificacao = null;
+    if (d.status === 'Pronta para entrega') {
+      db.prepare("INSERT INTO os_whatsapp_notificacoes (os_id, status) VALUES (?, 'Pendente')").run(result.lastInsertRowid);
+      whatsappNotificacao = await enviarNotificacaoOsPronta(result.lastInsertRowid);
+    }
+    const os = osRowCompleta(result.lastInsertRowid);
+    if (whatsappNotificacao) os.whatsapp_notificacao = whatsappNotificacao;
+    res.json(os);
   } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
 });
 
-app.put('/api/ordens-servico/:id', (req, res) => {
+app.put('/api/ordens-servico/:id', async (req, res) => {
   try {
     const atual = db.prepare('SELECT * FROM ordens_servico WHERE id=?').get(req.params.id);
     if (!atual) return res.status(404).json({ error: 'Ordem não encontrada' });
     const d = osMod.payloadOS({ ...atual, ...(req.body || {}) });
     const temItens = db.prepare('SELECT id FROM ordem_servico_itens WHERE os_id=? LIMIT 1').get(req.params.id);
+    const notificarWhatsapp = d.status === 'Pronta para entrega' && atual.status !== 'Pronta para entrega';
     const txn = db.transaction(() => {
       if (d.status === 'Cancelada' && atual.status !== 'Cancelada' && atual.status !== 'Entregue') {
         devolverEstoqueVenda(osItensDb(req.params.id).map(osMod.itemParaEstorno), req.usuario?.id, `Cancelamento OS #${req.params.id}`);
@@ -3789,10 +3854,38 @@ app.put('/api/ordens-servico/:id', (req, res) => {
         db.prepare('UPDATE ordens_servico SET valor_previsto=? WHERE id=?').run(osMod.arredMoney(req.body.valor_previsto), req.params.id);
       }
       osRecalcularTotais(req.params.id);
+      if (notificarWhatsapp) {
+        db.prepare(`INSERT INTO os_whatsapp_notificacoes (os_id, status, erro, provider_message_id, atualizado_em)
+          VALUES (?, 'Pendente', NULL, NULL, datetime('now','localtime'))
+          ON CONFLICT(os_id) DO UPDATE SET status='Pendente', erro=NULL, provider_message_id=NULL, atualizado_em=datetime('now','localtime')`)
+          .run(req.params.id);
+      }
     });
     txn();
-    res.json(osRowCompleta(req.params.id));
+    let whatsappNotificacao = null;
+    if (notificarWhatsapp) whatsappNotificacao = await enviarNotificacaoOsPronta(req.params.id);
+    const os = osRowCompleta(req.params.id);
+    if (whatsappNotificacao) os.whatsapp_notificacao = whatsappNotificacao;
+    res.json(os);
   } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+});
+
+app.post('/api/ordens-servico/:id/notificar-whatsapp', async (req, res) => {
+  try {
+    const os = db.prepare('SELECT id, status FROM ordens_servico WHERE id=?').get(req.params.id);
+    if (!os) return res.status(404).json({ error: 'Ordem não encontrada' });
+    if (os.status !== 'Pronta para entrega') {
+      return res.status(400).json({ error: 'A notificação só pode ser enviada quando a OS estiver pronta para entrega.' });
+    }
+    db.prepare(`INSERT INTO os_whatsapp_notificacoes (os_id, status, erro, provider_message_id, atualizado_em)
+      VALUES (?, 'Pendente', NULL, NULL, datetime('now','localtime'))
+      ON CONFLICT(os_id) DO UPDATE SET status='Pendente', erro=NULL, provider_message_id=NULL, atualizado_em=datetime('now','localtime')`)
+      .run(req.params.id);
+    const resultado = await enviarNotificacaoOsPronta(req.params.id);
+    res.json({ whatsapp_notificacao: resultado });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Falha ao reenviar aviso pelo WhatsApp' });
+  }
 });
 
 app.delete('/api/ordens-servico/:id', (req, res) => {
@@ -5342,6 +5435,15 @@ app.get('/api/contador/sped.txt', (req, res) => {
     const s = contador.gerarSped(req.query);
     sendAnexo(res, s.nome, s.texto, 'text/plain; charset=utf-8');
   } catch (err) { res.status(400).json({ error: err.message || 'Falha ao gerar SPED Fiscal' }); }
+});
+
+app.get('/api/contador/pacote.zip', (req, res) => {
+  try {
+    const pacote = contador.pacoteContador(req.query);
+    sendAnexo(res, pacote.nome, pacote.buf, 'application/zip');
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || 'Falha ao gerar pacote do contador' });
+  }
 });
 
 const assistenteRag = require('./assistente/rag');

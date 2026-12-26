@@ -151,7 +151,7 @@ module.exports = [
     pagina: 'clientes',
     titulo: 'Cadastrar e pesquisar clientes',
     keywords: 'cliente cadastro cpf telefone whatsapp email endereco pesquisar editar excluir',
-    conteudo: `Em Clientes voce cadastra nome, CPF/CNPJ, telefone (WhatsApp), e-mail e endereco. A lista tem busca e paginacao. O icone do WhatsApp ao lado do telefone abre a conversa com o cliente. O cliente pode ser selecionado no PDV no botao Visitante. Ordens de servico e contas a receber tambem usam o cadastro de clientes.`,
+    conteudo: `Em Clientes voce cadastra nome, CPF/CNPJ, telefone (WhatsApp), e-mail e endereco. A lista tem busca e paginacao. Marque Cliente autorizou receber avisos pelo WhatsApp somente quando houver consentimento; isso habilita o aviso automatico quando uma OS fica pronta. O icone do WhatsApp ao lado do telefone abre a conversa manualmente. O cliente pode ser selecionado no PDV no botao Visitante. Ordens de servico e contas a receber tambem usam o cadastro de clientes.`,
     passos: [
       'Abra Clientes.',
       'Clique em Novo Cliente.',
@@ -317,14 +317,14 @@ module.exports = [
     pagina: 'ordens-servico',
     titulo: 'Abrir e acompanhar ordens de servico',
     keywords: 'ordem servico os oficina peca servico baixa estoque placa km lucro historico moto whatsapp cadastrar cliente',
-    conteudo: `Ordens de servico para oficina e assistencia: escolha o tipo de aparelho (Veiculo, Celular, Notebook, Tablet, TV, Console ou Outro). Veiculo: placa e km. Celular/tablet: IMEI, serial e senha. Notebook e outros: serial, senha e acessorios. No form da OS, o botao + cadastra cliente na hora (nome, telefone, CPF/CNPJ) sem ir ao modulo de Clientes. Ao lancar peca do estoque, a quantidade e baixada na hora; ao remover o item, o estoque volta. Servico nao baixa estoque. O card mostra custo, venda e lucro. Historico lista outras OS do mesmo IMEI, serial, placa ou cliente. Status: Aberta, Em andamento, Pronta para entrega, Entregue, Cancelada. WhatsApp notifica quando estiver pronta. Para cobrar, va em Realizar vendas, lupa, Ordem de servico: o PDV puxa os itens e segue ate a NFC-e.`,
+    conteudo: `Ordens de servico para oficina e assistencia: escolha o tipo de aparelho (Veiculo, Celular, Notebook, Tablet, TV, Console ou Outro). Veiculo: placa e km. Celular/tablet: IMEI, serial e senha. Notebook e outros: serial, senha e acessorios. No form da OS, o botao + cadastra cliente na hora (nome, telefone, CPF/CNPJ) sem ir ao modulo de Clientes. Ao lancar peca do estoque, a quantidade e baixada na hora; ao remover o item, o estoque volta. Servico nao baixa estoque. O card mostra custo, venda e lucro. Historico lista outras OS do mesmo IMEI, serial, placa ou cliente. Status: Aberta, Em andamento, Pronta para entrega, Entregue, Cancelada. Ao mudar para Pronta para entrega, o WhatsApp Business envia o modelo aprovado se estiver configurado e o cliente tiver autorizado. Falhas aparecem no sino e podem ser reenviadas pela OS. O botao Abrir WhatsApp continua como alternativa manual. Para cobrar, va em Realizar vendas, lupa, Ordem de servico: o PDV puxa os itens e segue ate a NFC-e.`,
     passos: [
       'Abra Ordens de servico e clique em Novo Servico.',
-      'Selecione o cliente ou clique em + para cadastrar nome, telefone e CPF/CNPJ na hora.',
+      'Selecione o cliente ou clique em + para cadastrar nome, telefone e CPF/CNPJ; marque a autorizacao de WhatsApp somente se o cliente concordou.',
       'Escolha o tipo (veiculo, celular, notebook...) e preencha marca, modelo e identificacao (placa, IMEI ou serial).',
       'Salve e lance pecas (baixa estoque) e servicos.',
       'Confira o card de lucro e o historico do aparelho.',
-      'Marque Pronta para entrega, notifique no WhatsApp e cobre no PDV.'
+      'Configure o WhatsApp Business, habilite o envio e marque Pronta para entrega; se houver falha, corrija a configuracao e reenvie.'
     ]
   },
   {
@@ -467,6 +467,20 @@ module.exports = [
     ]
   },
   {
+    id: 'contador-pacote',
+    modulo: 'Contador',
+    sessao: 'Pacote completo em um clique',
+    pagina: 'contador-pacote',
+    titulo: 'Baixar pacote completo para o contador',
+    keywords: 'contador pacote completo um clique zip xml compras extrato sped nfce',
+    conteudo: `Contador > Pacote completo (1 clique) gera um ZIP do periodo com os XMLs fiscais disponiveis, CSV de NFC-e emitidas, compras CSV, extrato CSV/TXT e SPED fiscal simplificado de cada mes. O periodo pode ter ate 24 meses. O SPED simplificado deve ser revisado pelo contador antes de qualquer transmissao.`,
+    passos: [
+      'Abra Contador > Pacote completo (1 clique).',
+      'Escolha as datas inicial e final.',
+      'Clique em Baixar pacote completo e encaminhe o ZIP ao contador.'
+    ]
+  },
+  {
     id: 'backup',
     modulo: 'Gerenciar Backup',
     sessao: 'Copias de seguranca',
@@ -506,7 +520,7 @@ module.exports = [
     pagina: 'configuracoes',
     titulo: 'Personalizar cupom e taxas',
     keywords: 'configuracao cupom taxa cartao credito debito quantidade pdv nfce certificado csc sefaz zona critica apagar banco dados empresa loja logo cnpj whatsapp vitrine site catalogo pix chave qrcode',
-    conteudo: `Configuracoes comeca com Editar empresa: nome da loja, logo (PNG/JPG ate 2MB), telefone, WhatsApp da loja, e-mail, Instagram, cidade, estado, endereco e CNPJ. Esses dados aparecem no login, na sidebar, no cupom e na vitrine publica /loja. O WhatsApp da loja recebe os pedidos do catalogo digital. Abaixo vem cupom, taxas do PDV, chave PIX (CPF, CNPJ, e-mail, celular ou aleatoria) e NFC-e. Com a chave PIX preenchida, o PDV gera o QR Code ao finalizar em PIX. A Zona critica no rodape apaga vendas, clientes, produtos, usuarios e configuracoes; os dados da empresa sao preservados. So o administrador, digitando APAGAR e a senha, consegue executar.`,
+    conteudo: `Configuracoes comeca com Editar empresa: nome da loja, logo (PNG/JPG ate 2MB), telefone, WhatsApp da loja, e-mail, Instagram, cidade, estado, endereco e CNPJ. Esses dados aparecem no login, na sidebar, no cupom e na vitrine publica /loja. O WhatsApp da loja recebe os pedidos do catalogo digital. No bloco WhatsApp Business, informe Phone Number ID, token de acesso e o nome/idioma de um modelo aprovado pela Meta com tres variaveis no corpo (nome do cliente, OS/aparelho e valor); depois habilite o envio automatico. O cliente precisa ter autorizado mensagens no cadastro. Abaixo ficam cupom, taxas do PDV, chave PIX e NFC-e. Com a chave PIX preenchida, o PDV gera o QR Code ao finalizar em PIX. A Zona critica no rodape apaga vendas, clientes, produtos, usuarios e configuracoes; os dados da empresa sao preservados. So o administrador, digitando APAGAR e a senha, consegue executar.`,
     passos: [
       'Clique na engrenagem ou em Configuracoes.',
       'Em Editar empresa, preencha nome, logo, telefone, WhatsApp da loja, e-mail, Instagram, endereco e CNPJ e clique em Salvar empresa.',

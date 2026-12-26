@@ -494,6 +494,8 @@ td.neg { color: var(--danger); }
 .status-badge.compra-aprovado { background: #E3F2FD; color: #1565C0; }
 .status-badge.compra-recusado { background: #FFEBEE; color: #C62828; }
 .status-badge.compra-recebido { background: #E4F4EE; color: #138761; }
+.setup-progress { height: 8px; margin-top: 12px; overflow: hidden; border-radius: 4px; background: var(--border); }
+.setup-progress > div { height: 100%; background: var(--primary); transition: width .2s ease; }
 .compra-itens-table input { width: 100%; padding: 6px 8px; }
 .compra-itens-table td { vertical-align: middle; }
 .rh-form-card { background: var(--bg-card); border-radius: 8px; box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
