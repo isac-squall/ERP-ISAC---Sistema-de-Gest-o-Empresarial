@@ -90,6 +90,7 @@ cp -a "${ROOT}/windows/Iniciar.vbs" "${STAGE}/ERP-ISAC/Iniciar.vbs"
 cp -a "${ROOT}/windows/Parar.bat" "${STAGE}/ERP-ISAC/Parar.bat"
 cp -a "${ROOT}/windows/Desinstalar.bat" "${STAGE}/ERP-ISAC/Desinstalar.bat"
 cp -a "${ROOT}/windows/LEIA-ME.txt" "${STAGE}/ERP-ISAC/LEIA-ME.txt"
+cp -a "${ROOT}/windows/erp-isac.ico" "${STAGE}/ERP-ISAC/erp-isac.ico"
 
 # Garante CRLF nos scripts Windows
 python3 - <<'PY'

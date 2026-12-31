@@ -4,6 +4,8 @@ Caption "ERP ISAC - Instalacao"
 OutFile "ERP-ISAC-Setup.exe"
 InstallDir "$LOCALAPPDATA\ERP-ISAC"
 RequestExecutionLevel user
+Icon "erp-isac.ico"
+UninstallIcon "erp-isac.ico"
 SetCompressor /SOLID lzma
 ShowInstDetails show
 BrandingText "ERP ISAC"
@@ -40,6 +42,7 @@ Section "Instalar"
   File "Parar.bat"
   File "Desinstalar.bat"
   File "LEIA-ME.txt"
+  File "erp-isac.ico"
 
   SetOverwrite try
   SetOutPath "$INSTDIR\runtime"
@@ -96,10 +99,10 @@ Section "Instalar"
   SetOutPath "$INSTDIR\app\node_modules"
   File /r "app\node_modules\*.*"
 
-  CreateShortCut "$DESKTOP\ERP ISAC.lnk" "$INSTDIR\Iniciar.vbs"
+  CreateShortCut "$DESKTOP\ERP ISAC.lnk" "$INSTDIR\Iniciar.vbs" "" "$INSTDIR\erp-isac.ico"
   CreateDirectory "$SMPROGRAMS\ERP ISAC"
-  CreateShortCut "$SMPROGRAMS\ERP ISAC\ERP ISAC.lnk" "$INSTDIR\Iniciar.vbs"
-  CreateShortCut "$SMPROGRAMS\ERP ISAC\Desinstalar.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\ERP ISAC\ERP ISAC.lnk" "$INSTDIR\Iniciar.vbs" "" "$INSTDIR\erp-isac.ico"
+  CreateShortCut "$SMPROGRAMS\ERP ISAC\Desinstalar.lnk" "$INSTDIR\Uninstall.exe" "" "$INSTDIR\erp-isac.ico"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ERP-ISAC" "DisplayName" "ERP ISAC"
